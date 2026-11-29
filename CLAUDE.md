@@ -1,0 +1,114 @@
+# Debian SecNumCloud
+
+Hardened, immutable Debian image built with mkosi, for SecNumCloud administration workstations.
+Project run by LINAGORA with two TELECOM Nancy student teams sharing this repository
+(project 1: installation and passwordless authentication; project 2: compliance and hardening).
+Reference prototype: <https://github.com/roddhjav/server> (server flavour, read only).
+
+Documentation site: <https://linagora.github.io/debian-secnumcloud-1/>, built from `docs/`.
+
+## Repository layout
+
+| Path | Content |
+|---|---|
+| `mkosi.conf`, `clean.conf` | disk image: distribution, partitions, kernel command line, image cleanup |
+| `mkosi.images/core/` | base tree shared by every image (packages, `mkosi.extra/`, finalize scripts) |
+| `mkosi.images/core/mkosi.profiles/`, `mkosi.profiles/` | mkosi profiles (`cloudimg`, `baremetal`, `dev`) |
+| `mkosi.repart/` | partitions of the built image (ESP, root, verity) |
+| `mkosi.images/core/mkosi.extra/usr/lib/repart.d/` | partitions created at first boot (`/var`) |
+| `mkosi.initrd.conf/` | initrd configuration |
+| `mkosi.finalize`, `mkosi.sandbox/usr/bin/` | build-time scripts run on the final tree (`/etc` redirections) |
+| `Justfile` | every build, VM and cleanup command; its header documents them |
+| `env/Dockerfile` | local build container |
+| `docs/` | Zensical site: guides, security design, ADRs (`docs/adr/`), R&D journal (`docs/rd-journal/`) |
+| `.github/` | CI (docs build), issue and PR templates, `labels.yml` |
+
+## Build and tests
+
+The developer runs builds, VMs and tests. **Do not run them yourself**: no `just build`, `just vm-*`,
+`mkosi`, `docker`, `sudo`, nor `ssh` to the build server. Give the exact commands to copy, then read
+the output the developer pastes back. Reading files and running read-only commands (`git status`,
+`git log`, `git diff`, `grep`) is fine.
+
+Commands (details in the `Justfile` header):
+
+```sh
+just build [profiles] [docker|srv]   # profiles first, then location: just build cloudimg,dev srv
+just fetch                           # copy the last server build into mkosi.output/
+just vm-create [no-firstboot]        # VM from the last build in mkosi.output/
+just clean [srv]                     # remove outputs, cache and mkosi tools tree
+```
+
+`just build srv` builds a profile named `srv`, which does not exist: always give the profile before the location.
+Docs: `zensical build --clean --strict` must pass, as in CI.
+
+Logs: `just build` writes `logs/<YYYY-MM-DD_HH-MM-SS>_build-<docker|srv>.log`, one file per attempt.
+Never overwrite or delete a log; quote the relevant lines in the issue or PR. `logs/` is not versioned.
+
+## Secrets
+
+Never commit, print or copy `mkosi.key`, `mkosi.crt`, `mkosi.local.conf`, `.env` or anything under
+`mkosi.credentials/`. Each developer generates their own verity signing key (`just genkey`).
+
+## Working rules
+
+- Read before asserting: check the file, the log or the Debian / systemd / mkosi documentation before
+  stating a package version, an option or a behaviour. Missing information: ask, or leave it out.
+- Absolute dates (`2026-12-04`), never "Friday" or "next week".
+- Ask before deleting a file, overwriting a configuration or rewriting git history.
+
+## Git workflow
+
+One issue per change, then one branch, one PR. The assistant may write the text: commit messages,
+issues, PR descriptions, review answers. The developer commits, pushes and posts on GitHub.
+
+- **Issue title**: `[TYPE] <title in French>`, TYPE = `FEAT`, `FIX`, `DOC`, `REFACTOR`, `CHORE`, `TEST`, `CI`.
+  Labels and milestone are mandatory. Skill `github-issue`.
+- **Branch**: `<type>/<issue number>-<topic>`, lowercase, e.g. `feat/16-readonly-etc`, `chore/23-justfile-srv-doc`.
+- **Commits**: Conventional Commits in English, `type(scope): summary`, imperative, lowercase, no final
+  period (`feat: signed dm-verity root`, `chore(justfile): add srv variants for clean and shell`).
+  Fixes during review: `git commit --fixup=<sha>`.
+- **PR**: same title as the issue, body from the template, `Closes #<n>` at the end. Skill `github-pr`.
+- Dependencies between issues: `Depends on #<n>` on its own line.
+
+Labels and milestones: `.github/labels.yml` and `docs/development/contributing.md`.
+
+## Languages
+
+| What | Language |
+|---|---|
+| issues, PRs, code comments (`Justfile`, mkosi files, scripts) | French |
+| commit messages, branch names, documentation site, ADRs, R&D journal, this file | English |
+
+## Writing style
+
+Applies to everything written for this repository: issues, PRs, commits, comments, docs.
+
+- No emoji. No em dash or en dash used as punctuation, and no ` -- ` used as one: use a period, a comma,
+  a colon or parentheses.
+- State facts: what the change does, how it was tested, what does not work yet. No promotional tone
+  ("robust", "seamless", "powerful"), no inflated scope ("major step", "crucial").
+- Describe the current state. No "initially", "as planned", no history of how the change evolved.
+- No staged openings ("It is worth noting that", "Let's dive in"), no one-line conclusion that repeats
+  the paragraph, no "not X but Y" contrast that adds nothing, no forced lists of three.
+- Bold only for a real warning. Lists for changes and tests, prose for context.
+- Short sentences, one idea each. Short issues and PRs: nobody reads a long one. Details go in the docs.
+- Explain each notion a teammate may not know, in one sentence at first use or with a link to the docs.
+- Precise words: file names, commands, unit names, package names in backticks. Usual English technical
+  terms (build, cache, drop-in, firstboot) stay in English, also in French text.
+- French text (issues, PRs, review answers): apply the `style-fr` skill before handing it over.
+
+## Vocabulary
+
+- **profile**: an mkosi profile only (`cloudimg`, `baremetal`: target, exactly one; `dev`: option).
+- **bundle**: a system or configuration extension (sysext / confext) grouping tools for one use.
+- **core**: the base tree in `mkosi.images/core/`, shared by every image.
+
+## Skills
+
+| Skill | Use |
+|---|---|
+| `github-issue` | write an issue: title, body, labels, milestone |
+| `github-pr` | write a PR from the branch diff: title, body, labels |
+| `docs-page` | add or edit a page of the docs site, an ADR or an R&D journal entry |
+| `style-fr` | shorten and proofread French issues and PRs (MIT, derived from humanizer-fr) |
