@@ -55,6 +55,7 @@ nav = [
             "adr/0003-test-dependencies-in-image.md",
             "adr/0004-dpkg-database-symlinks.md",
             "adr/0005-uki-file-mode-boot-counting.md",
+            "adr/0006-repart-scheme-layout.md",
         ] },
     ] },
     { "R&D journal" = [
