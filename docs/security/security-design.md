@@ -34,7 +34,7 @@ Out of scope:
 - an attacker who knows the administrator's credentials and has the workstation or the YubiKey;
 - the security of the administered infrastructures and of the connection to them;
 - compliance and general hardening measures (project 2);
-- AppArmor confinement (SEC-01, SEC-02): AppArmor is not well supported on Debian 14 yet, so the project does not implement it.
+- AppArmor confinement (SEC-01, SEC-02): removed from this project, LINAGORA will add it back later.
 
 ## Security model
 
