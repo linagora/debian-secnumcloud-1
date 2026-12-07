@@ -22,3 +22,4 @@ An ADR is never deleted: if it is replaced, its status becomes **Superseded by A
 | [0003](0003-test-dependencies-in-image.md) | Test dependencies built into a test image | Proposed |
 | [0004](0004-dpkg-database-symlinks.md) | dpkg database reached through symlinks in /var/lib/dpkg | Proposed |
 | [0005](0005-uki-file-mode-boot-counting.md) | UKI file mode on the ESP: 0644, for boot counting | Proposed |
+| [0006](0006-factory-reset-initrd-only-boot.md) | Factory reset boot stays in the initrd, then reboots | Proposed |
