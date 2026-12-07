@@ -66,7 +66,7 @@ The boundary is the signature: what the firmware, `systemd-boot` and systemd acc
 |---|---|---|---|
 | 1 | Secure Boot, signed `systemd-boot` and UKI | Physical attacker booting modified code | Done in VM (PRI-01); key enrollment on hardware not covered |
 | 2, 3 | Signed dm-verity root, read-only `/etc` | Physical attacker modifying the disk, local attacker persisting in the system | Done |
-| 4 | `/var` partition, created at first boot | Separates state from the image | Done; `/var` is not encrypted |
+| 4 | `/var` partition, created at first boot | Separates state from the image | Partial: `/var` is not encrypted, and nothing prevents running code from it (SEC-03) |
 | 5 | Per-machine identity | Two workstations never share keys or identifiers | Done |
 | 6 | LUKS2 with TPM2 and recovery key | Thief reading the disk | Planned (KEY-01) |
 | 7 | systemd-homed, FIDO2 | Thief reading the home directory; stolen password | Planned (AUT-01, FID-02) |
