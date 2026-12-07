@@ -13,7 +13,7 @@ Documentation site: <https://linagora.github.io/debian-secnumcloud-1/>, built fr
 |---|---|
 | `mkosi.conf`, `clean.conf` | disk image: distribution, partitions, kernel command line, image cleanup |
 | `mkosi.images/core/` | base tree shared by every image (packages, `mkosi.extra/`, finalize scripts) |
-| `mkosi.images/core/mkosi.profiles/`, `mkosi.profiles/` | mkosi profiles (`cloudimg`, `baremetal`, `dev`) |
+| `mkosi.images/core/mkosi.profiles/`, `mkosi.profiles/` | mkosi profiles (`cloudimg`, `baremetal`, `dev`, `test`) |
 | `mkosi.repart/` | partitions of the built image (ESP, root, verity) |
 | `mkosi.images/core/mkosi.extra/usr/lib/repart.d/` | partitions created at first boot (empty second root slot, `/var`) |
 | `mkosi.images/core/mkosi.extra/usr/lib/sysupdate.d/` | A/B update transfers (root, verity, signature, UKI); `@UPDATE_URL@` replaced at build |
@@ -40,6 +40,7 @@ just fetch                           # copy the last server build into mkosi.out
 just vm-create [no-firstboot]        # VM from the last build in mkosi.output/
 just clean [srv]                     # remove outputs, cache and mkosi tools tree
 just gpgkey [srv]                    # dev GPG key signing SHA256SUMS (srv: copy the local key)
+just test                            # autopkgtest on the last baremetal,test build (docs/development/tests.md)
 ```
 
 The update server written into the image comes from `CCBD_UPDATE_URL` in `.env`
@@ -108,7 +109,7 @@ Applies to everything written for this repository: issues, PRs, commits, comment
 
 ## Vocabulary
 
-- **profile**: an mkosi profile only (`cloudimg`, `baremetal`: target, exactly one; `dev`: option).
+- **profile**: an mkosi profile only (`cloudimg`, `baremetal`: target, exactly one; `dev`, `test`: options; `test` is for `just test` only, with `baremetal`, never delivered).
 - **bundle**: a system or configuration extension (sysext / confext) grouping tools for one use.
 - **core**: the base tree in `mkosi.images/core/`, shared by every image.
 

@@ -1,0 +1,6 @@
+#!/bin/sh
+set -eu
+# Secure boot actif, clés du projet enrôlées
+status=$(bootctl status 2>/dev/null) || true
+echo "$status" | grep -i "secure boot"
+echo "$status" | grep -q "Secure Boot: enabled (user)"

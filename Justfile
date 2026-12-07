@@ -10,6 +10,7 @@
 #   just shell [srv]                 shell de débogage (conteneur de build ou serveur)
 #   just vm-create [no-firstboot]    VM depuis le dernier build de mkosi.output
 #   just gpgkey [srv]                clé GPG de dev qui signe SHA256SUMS (srv : copie la clé locale)
+#   just test                        tests autopkgtest sur le dernier build 'baremetal,test'
 # !! 'just build srv' = profil 'srv' (inexistant) : toujours donner le profil avant le lieu.
 #
 # Profils mkosi (mkosi.profiles/), séparés par ',' : une cible obligatoire, puis des options
@@ -18,6 +19,7 @@
 #     baremetal   machine physique : noyau linux-image-amd64 (pilotes matériels complets)
 #   Options :
 #     dev         initrd de débogage : console d'urgence en bash, sans sulogin (jamais en production)
+#     test        compte de test pour 'just test' (jamais livré, avec baremetal, sans dev)
 #   Exemples : cloudimg | cloudimg,dev | baremetal | baremetal,dev
 #
 # Réglages propres à chacun : variables d'environnement, ou fichier .env local (ignoré par git)
@@ -150,7 +152,7 @@ build-srv profiles: sync
     ssh {{remote}} 'test -f {{rdir}}/mkosi.gnupg/import-pubring.pgp' \
         || { echo "Clé GPG absente sur {{remote}}:{{rdir}} (mkosi.gnupg/) : lancer 'just gpgkey srv'" >&2; exit 1; }
     mkdir -p logs
-    ssh {{remote}} 'cd {{rdir}} && rm -rf {{out}} && mkdir {{out}} && GNUPGHOME="$PWD/mkosi.gnupg" UPDATE_URL="{{update_url}}" mkosi --profile={{profiles}} -B -f build' 2>&1 | tee "logs/{{stamp}}_build-srv.log"
+    ssh {{remote}} 'cd {{rdir}} && rm -rf {{out}} && mkdir {{out}} && GNUPGHOME="$PWD/mkosi.gnupg" UPDATE_URL="{{update_url}}" mkosi --profile={{profiles}} -B -ff build' 2>&1 | tee "logs/{{stamp}}_build-srv.log"
 
 # Télécharge le dernier build serveur : image, partitions et UKI (déjà compressées par mkosi), SHA256SUMS et sa signature
 [group('build')]
@@ -191,7 +193,7 @@ build-docker profiles: docker-image
     mkdir -p logs
     docker run --rm -v "$PWD":/work --entrypoint rm {{image}} -rf {{out}}
     mkdir {{out}}
-    {{docker}} -e GNUPGHOME=/work/mkosi.gnupg -e UPDATE_URL="{{update_url}}" {{image}} --profile={{profiles}} -B -f build 2>&1 | tee "logs/{{stamp}}_build-docker.log"
+    {{docker}} -e GNUPGHOME=/work/mkosi.gnupg -e UPDATE_URL="{{update_url}}" {{image}} --profile={{profiles}} -B -ff build 2>&1 | tee "logs/{{stamp}}_build-docker.log"
     docker run --rm -v "$PWD":/work --entrypoint chown {{image}} -R "$(id -u):$(id -g)" {{out}} mkosi.version .mkosi-private mkosi.gnupg
 
 [private]
@@ -300,3 +302,28 @@ vm-destroy:
         virsh {{virsh_c}} undefine {{vm_name}} --nvram --tpm
     fi
     rm -f {{vm_dir}}/{{vm_name}}.raw
+
+# --- Tests -----------------------------------------------------------------
+
+# Lance les tests autopkgtest sur le dernier build 'baremetal,test'
+[group('test')]
+test:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    img="{{out}}/CCBDos-test_$(cat mkosi.version 2>/dev/null || true)_x86-64.raw"
+    [[ -f "$img" ]] || { echo "Aucune image test dans {{out}} : lancer 'just build baremetal,test'" >&2; exit 1; }
+    # autopkgtest échange avec la VM par un dossier partagé en 9p, absent du noyau cloud : refusé avant de démarrer
+    if grep -aq -- '-cloud-amd64' "${img%.raw}.efi"; then
+        echo "Image cloudimg : autopkgtest a besoin du 9p, absent du noyau cloud. Les tests ne fonctionnent qu'avec baremetal : lancer 'just build baremetal,test'" >&2
+        exit 1
+    fi
+    for cmd in autopkgtest qemu-system-x86_64 qemu-img swtpm; do
+        command -v "$cmd" >/dev/null || { echo "$cmd absent (prérequis : docs/development/tests.md)" >&2; exit 1; }
+    done
+    [[ -f /usr/share/OVMF/OVMF_CODE_4M.secboot.fd ]] || { echo "Firmware UEFI secure boot absent : installer ovmf" >&2; exit 1; }
+    [[ -w /dev/kvm ]] || { echo "/dev/kvm inaccessible : ajouter l'utilisateur au groupe kvm" >&2; exit 1; }
+    mkdir -p {{vm_dir}}
+    qemu-img convert -O qcow2 "$img" {{vm_dir}}/ccbdos-test.qcow2
+    # Espace libre pour /var, créé au premier démarrage (comme dans vm-create)
+    qemu-img resize {{vm_dir}}/ccbdos-test.qcow2 {{vm_disk}}
+    tests/autopkgtest/autopkgtest.sh {{vm_dir}}/ccbdos-test.qcow2

@@ -1,0 +1,7 @@
+#!/bin/sh
+set -eu
+# /etc est en lecture seule, les entrées redirigées vers /var/etc restent modifiables
+if touch /etc/test-etc 2>/dev/null; then echo "/etc est modifiable"; exit 1; fi
+[ "$(readlink /etc/hosts)" = /var/etc/hosts ]
+touch /var/etc/test-etc
+rm /var/etc/test-etc

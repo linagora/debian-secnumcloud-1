@@ -1,0 +1,4 @@
+#!/bin/sh
+set -eu
+# TPM2 utilisable par systemd (firmware, pilote et bibliothèques)
+systemd-analyze has-tpm2
