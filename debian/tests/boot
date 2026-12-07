@@ -1,0 +1,7 @@
+#!/bin/sh
+set -eu
+# Le démarrage se termine et aucune unité n'est en échec
+state=$(systemctl is-system-running --wait) || true
+echo "état : $state"
+systemctl --failed --no-legend --plain
+[ "$state" = running ]

@@ -1,0 +1,6 @@
+#!/bin/bash
+# Compte de test (test / test) : tests sans root d'autopkgtest et SSH. /etc est en lecture seule après le build
+set -euo pipefail
+
+useradd --no-create-home --shell /bin/bash test
+echo "test:test" | chpasswd
