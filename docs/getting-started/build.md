@@ -89,6 +89,26 @@ mkosi.output/CCBDos_<version>_x86-64.raw
 
 The full build log is saved with a timestamp in `logs/`.
 
+## Profiles
+
+The image is built for one target, chosen with an mkosi profile in `mkosi.profiles/`. Options are added after the target, separated by a comma.
+
+| Profile | Kind | Content |
+|---|---|---|
+| `cloudimg` | target (default) | VM or cloud: kernel `linux-image-cloud-amd64`, `qemu-guest-agent` |
+| `baremetal` | target | physical machine: kernel `linux-image-amd64` (full hardware drivers) |
+| `desktop` | target | administration workstation: kernel `linux-image-amd64`, GNOME desktop and GDM login screen |
+| `dev` | option | debug initrd: emergency shell in bash, without `sulogin` (never in production) |
+
+```sh
+just build desktop          # local build of the desktop target
+just build desktop,dev srv  # desktop target with the dev option, on the server
+```
+
+The profiles come before the location: `just build srv` would look for a profile named `srv`.
+
+The `desktop` target has no user account: GDM shows its login screen, but nobody can log in. Creating a `systemd-homed` account at first boot is tracked in [#38](https://github.com/linagora/debian-secnumcloud-1/issues/38). AppArmor (apparmor.d) is not installed.
+
 ## Image structure
 
 | Image | Configuration | Content |

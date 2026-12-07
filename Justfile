@@ -13,15 +13,18 @@
 #   just tls [srv]                   CA de dev et certificat de serve-updates (srv : copie la CA sur le serveur)
 #   just dev-setup                   crée les clés de dev manquantes (verity, GPG, CA de dev)
 #   just serve-updates               serveur de mise à jour local : https://192.168.122.1:8443/
+#   just test                        tests autopkgtest sur le dernier build 'baremetal,test'
 # !! 'just build srv' = profil 'srv' (inexistant) : toujours donner le profil avant le lieu.
 #
 # Profils mkosi (mkosi.profiles/), séparés par ',' : une cible obligatoire, puis des options
 #   Cibles (une seule) :
 #     cloudimg    VM / cloud : noyau linux-image-cloud-amd64 + qemu-guest-agent (défaut)
 #     baremetal   machine physique : noyau linux-image-amd64 (pilotes matériels complets)
+#     desktop     poste d'administration : noyau linux-image-amd64 + bureau GNOME (GDM)
 #   Options :
 #     dev         initrd de débogage : console d'urgence en bash, sans sulogin (jamais en production)
-#   Exemples : cloudimg | cloudimg,dev | baremetal | baremetal,dev
+#     test        compte de test pour 'just test' (jamais livré, avec baremetal, sans dev)
+#   Exemples : cloudimg | cloudimg,dev | baremetal | baremetal,dev | baremetal,test | desktop | desktop,dev
 #
 # Réglages propres à chacun : variables d'environnement, ou fichier .env local (ignoré par git)
 #   CCBD_PROFILE=cloudimg             profils par défaut de 'just build'
@@ -63,7 +66,7 @@ docker := "docker run --rm --privileged -v \"$PWD\":/work"
 out    := "mkosi.output"
 stamp  := `date +%F_%H-%M-%S`
 
-# Profils mkosi par défaut (voir l'en-tête) : une cible (cloudimg | baremetal), plus ",dev" pour le débogage
+# Profils mkosi par défaut (voir l'en-tête) : une cible (cloudimg | baremetal | desktop), plus ",dev" pour le débogage
 profile := env("CCBD_PROFILE", "cloudimg")
 
 # Serveur de mise à jour local (just serve-updates) : la machine hôte vue depuis une VM du réseau libvirt "default"
@@ -79,7 +82,7 @@ update_url := env("CCBD_UPDATE_URL", "https://" + serve_ip + ":" + serve_port + 
 default:
     @just --list
 
-# Build de l'image : profiles = cloudimg (défaut) | baremetal [,dev] ; where = docker (défaut) ou srv (serveur ccbd à TELECOM)
+# Build de l'image : profiles = cloudimg (défaut) | baremetal | desktop [,dev] ; where = docker (défaut) ou srv (serveur ccbd à TELECOM)
 [group('build')]
 build profiles=profile where="docker":
     just build-{{where}} {{profiles}}
@@ -202,7 +205,7 @@ build-srv profiles: sync
     [[ ",{{profiles}}," != *,dev,* ]] || ssh {{remote}} 'test -f {{rdir}}/{{tls}}/ca/ccbdos-dev-ca.crt' \
         || { echo "Profil dev : CA de dev absente sur {{remote}}:{{rdir}} : lancer 'just tls srv'" >&2; exit 1; }
     mkdir -p logs
-    ssh {{remote}} 'cd {{rdir}} && rm -rf {{out}} && mkdir {{out}} && GNUPGHOME="$PWD/mkosi.gnupg" UPDATE_URL="{{update_url}}" mkosi --profile={{profiles}} -B -f build' 2>&1 | tee "logs/{{stamp}}_build-srv.log"
+    ssh {{remote}} 'cd {{rdir}} && rm -rf {{out}} && mkdir {{out}} && GNUPGHOME="$PWD/mkosi.gnupg" UPDATE_URL="{{update_url}}" mkosi --profile={{profiles}} -B -ff build' 2>&1 | tee "logs/{{stamp}}_build-srv.log"
 
 # Télécharge le dernier build serveur : image, partitions et UKI (déjà compressées par mkosi), SHA256SUMS et sa signature
 [group('build')]
@@ -245,7 +248,7 @@ build-docker profiles: docker-image
     mkdir -p logs
     docker run --rm -v "$PWD":/work --entrypoint rm {{image}} -rf {{out}}
     mkdir {{out}}
-    {{docker}} -e GNUPGHOME=/work/mkosi.gnupg -e UPDATE_URL="{{update_url}}" {{image}} --profile={{profiles}} -B -f build 2>&1 | tee "logs/{{stamp}}_build-docker.log"
+    {{docker}} -e GNUPGHOME=/work/mkosi.gnupg -e UPDATE_URL="{{update_url}}" {{image}} --profile={{profiles}} -B -ff build 2>&1 | tee "logs/{{stamp}}_build-docker.log"
     docker run --rm -v "$PWD":/work --entrypoint chown {{image}} -R "$(id -u):$(id -g)" {{out}} mkosi.version .mkosi-private mkosi.gnupg
 
 [private]
@@ -376,3 +379,30 @@ vm-destroy:
         virsh {{virsh_c}} undefine {{vm_name}} --nvram --tpm
     fi
     rm -f {{vm_dir}}/{{vm_name}}.raw
+
+# --- Tests -----------------------------------------------------------------
+
+# Lance les tests autopkgtest sur le dernier build 'baremetal,test'
+[group('test')]
+test:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    img="{{out}}/CCBDos-test_$(cat mkosi.version 2>/dev/null || true)_x86-64.raw.zst"
+    [[ -f "$img" ]] || { echo "Aucune image test dans {{out}} : lancer 'just build baremetal,test'" >&2; exit 1; }
+    # autopkgtest échange avec la VM par un dossier partagé en 9p, absent du noyau cloud : refusé avant de démarrer
+    if grep -aq -- '-cloud-amd64' "${img%.raw.zst}.efi"; then
+        echo "Image cloudimg : autopkgtest a besoin du 9p, absent du noyau cloud. Les tests ne fonctionnent qu'avec baremetal : lancer 'just build baremetal,test'" >&2
+        exit 1
+    fi
+    for cmd in autopkgtest qemu-system-x86_64 qemu-img swtpm zstd; do
+        command -v "$cmd" >/dev/null || { echo "$cmd absent (prérequis : docs/development/tests.md)" >&2; exit 1; }
+    done
+    [[ -f /usr/share/OVMF/OVMF_CODE_4M.secboot.fd ]] || { echo "Firmware UEFI secure boot absent : installer ovmf" >&2; exit 1; }
+    [[ -w /dev/kvm ]] || { echo "/dev/kvm inaccessible : ajouter l'utilisateur au groupe kvm" >&2; exit 1; }
+    mkdir -p {{vm_dir}}
+    zstd -d -q -f "$img" -o {{vm_dir}}/ccbdos-test.raw
+    qemu-img convert -O qcow2 {{vm_dir}}/ccbdos-test.raw {{vm_dir}}/ccbdos-test.qcow2
+    rm -f {{vm_dir}}/ccbdos-test.raw
+    # Espace libre pour /var, créé au premier démarrage (comme dans vm-create)
+    qemu-img resize {{vm_dir}}/ccbdos-test.qcow2 {{vm_disk}}
+    tests/autopkgtest/autopkgtest.sh {{vm_dir}}/ccbdos-test.qcow2
