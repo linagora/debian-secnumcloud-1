@@ -7,6 +7,7 @@ The priority is the chain of trust from power-on to the session, and the theft o
 | Version | Date | Describes `main` at |
 |---|---|---|
 | 1 | 2026-12-07 | [`63ee99f`](https://github.com/linagora/debian-secnumcloud-1/commit/63ee99f1e358e3dd9621998e969df013304ccb81) (merge of #30) |
+| 1.1 | 2026-12-07 | [`5dc72d0`](https://github.com/linagora/debian-secnumcloud-1/commit/5dc72d05599526130fe8e5169582e281aa295312) (merge of #36) |
 
 ## Ecosystem
 
