@@ -15,9 +15,11 @@ Documentation site: <https://linagora.github.io/debian-secnumcloud-1/>, built fr
 | `mkosi.images/core/` | base tree shared by every image (packages, `mkosi.extra/`, finalize scripts) |
 | `mkosi.images/core/mkosi.profiles/`, `mkosi.profiles/` | mkosi profiles (`cloudimg`, `baremetal`, `dev`) |
 | `mkosi.repart/` | partitions of the built image (ESP, root, verity) |
-| `mkosi.images/core/mkosi.extra/usr/lib/repart.d/` | partitions created at first boot (`/var`) |
+| `mkosi.images/core/mkosi.extra/usr/lib/repart.d/` | partitions created at first boot (empty second root slot, `/var`) |
+| `mkosi.images/core/mkosi.extra/usr/lib/sysupdate.d/` | A/B update transfers (root, verity, signature, UKI); `@UPDATE_URL@` replaced at build |
 | `mkosi.initrd.conf/` | initrd configuration |
-| `mkosi.finalize`, `mkosi.sandbox/usr/bin/` | build-time scripts run on the final tree (`/etc` redirections) |
+| `mkosi.finalize`, `mkosi.sandbox/usr/bin/` | build-time scripts run on the final tree (`/etc` redirections, update server URL and public key) |
+| `mkosi.postoutput` | after the build: `SHA256SUMS` and `SHA256SUMS.gpg` laid out for sysupdate |
 | `Justfile` | every build, VM and cleanup command; its header documents them |
 | `env/Dockerfile` | local build container |
 | `docs/` | Zensical site: guides, security design, ADRs (`docs/adr/`), R&D journal (`docs/rd-journal/`) |
@@ -37,7 +39,12 @@ just build [profiles] [docker|srv]   # profiles first, then location: just build
 just fetch                           # copy the last server build into mkosi.output/
 just vm-create [no-firstboot]        # VM from the last build in mkosi.output/
 just clean [srv]                     # remove outputs, cache and mkosi tools tree
+just gpgkey [srv]                    # dev GPG key signing SHA256SUMS (srv: copy the local key)
 ```
+
+The update server written into the image comes from `CCBD_UPDATE_URL` in `.env`
+(default `http://192.168.122.1:8080/`, the host seen from a libvirt VM); without `just`:
+`UPDATE_URL=<url> mkosi build`. It is fixed at build time.
 
 `just build srv` builds a profile named `srv`, which does not exist: always give the profile before the location.
 Docs: `zensical build --clean --strict` must pass, as in CI.
@@ -48,7 +55,8 @@ Never overwrite or delete a log; quote the relevant lines in the issue or PR. `l
 ## Secrets
 
 Never commit, print or copy `mkosi.key`, `mkosi.crt`, `mkosi.local.conf`, `.env` or anything under
-`mkosi.credentials/`. Each developer generates their own verity signing key (`just genkey`).
+`mkosi.credentials/` or `mkosi.gnupg/`. Each developer generates their own verity signing key (`just genkey`)
+and their own GPG key signing `SHA256SUMS` (`just gpgkey`); its public key is copied into the image at build.
 
 ## Working rules
 

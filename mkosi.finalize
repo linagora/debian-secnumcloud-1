@@ -13,3 +13,6 @@ finalize-tmpfiles-etc
 
 # status.d/image : les paquets de core et ceux de cette image
 finalize-dpkg
+
+# server de maj
+finalize-update-source

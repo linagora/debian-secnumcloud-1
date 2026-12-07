@@ -1,0 +1,19 @@
+# Racine : télécharge <image>_<version>_<arch>.root-<arch>.<uuid>.raw.zst et l'écrit dans l'emplacement racine libre
+[Transfer]
+# Ne jamais écraser la version en cours
+ProtectVersion=%A
+# Refuse un fichier absent du SHA256SUMS signé
+Verify=yes
+
+[Source]
+Type=url-file
+Path=@UPDATE_URL@
+MatchPattern=%M_@v_%a.root-%a.@u.raw.zst
+
+[Target]
+Type=partition
+Path=auto
+MatchPattern=%M_@v
+MatchPartitionType=root
+PartitionFlags=0
+ReadOnly=1
