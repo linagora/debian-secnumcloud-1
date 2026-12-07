@@ -1,6 +1,6 @@
 # ADR-0003: UKI file mode on the ESP: 0644, for boot counting
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-07
 - **Deciders**: Baptiste Sibellas
 - **Related issue**: #37
