@@ -59,7 +59,7 @@ Everything else in `/etc` is fixed by the image. As a consequence, tools that wr
 ## `/var`: the only writable area
 
 - `/var` is mounted from the initrd (`systemd.mount-extra=PARTLABEL=CCBDos-var:/var:ext4:x-initrd.mount`), so the links to `/var/etc` work from the very start of the system.
-- `/home` and `/root` are bind mounts of `/var/home` and `/var/roothome`: there is no separate home partition.
+- `/root` is a bind mount of `/var/roothome`. `/home` is a bind mount of `/var/home`, or a dedicated partition with the separate home scheme (see [Partition schemes](../installation/partition-schemes.md)).
 - The system journal is persistent and limited to 1 GB.
 - The partition is declared with `FactoryReset=yes`. A factory reset erases it and recreates it empty at the next boot, which brings the machine back to the state of the image.
 
