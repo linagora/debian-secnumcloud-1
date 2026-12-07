@@ -54,6 +54,7 @@ nav = [
             "adr/0002-hosting-github-pages.md",
             "adr/0003-test-dependencies-in-image.md",
             "adr/0004-dpkg-database-symlinks.md",
+            "adr/0005-uki-file-mode-boot-counting.md",
         ] },
     ] },
     { "R&D journal" = [
