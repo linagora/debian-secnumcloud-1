@@ -1,100 +1,127 @@
 # Security design
 
-This page describes how the image protects itself: what is trusted, what can be modified, and what is not covered yet.
+This page describes what the workstation protects, against whom, and which part of the image does it. It follows the structure of the [security model of apparmor.d](https://apparmor.pujol.io/security/) (reference R4 of the specification): ecosystem, threat model, security model, implementation. Each change to the image is tied to this page (rule RG-02 of the specification).
 
-!!! warning "Work in progress"
-    This page describes the design introduced by pull requests #9 (profiles), #13 (signed dm-verity root), #15 (`/var` partition) and #17 (read-only `/etc`), which are still open. It does not match `main` until they are merged.
+The priority is the chain of trust from power-on to the session, and the theft of the workstation.
 
-## Goals
+| Version | Date | Describes `main` at |
+|---|---|---|
+| 1 | 2026-12-07 | [`63ee99f`](https://github.com/linagora/debian-secnumcloud-1/commit/63ee99f1e358e3dd9621998e969df013304ccb81) (merge of #30) |
 
-The system is an immutable image: every machine runs exactly the operating system that was built and signed, and anything a machine changes is kept apart from it.
+## Ecosystem
 
-| Goal                                      | How                                                                              |
-| ----------------------------------------- | -------------------------------------------------------------------------------- |
-| Detect any modification of the system     | The root filesystem is checked block by block by dm-verity, with a signed root hash. |
-| Prevent changes to the system at runtime  | The root filesystem, including `/usr` and `/etc`, is mounted read-only.          |
-| Isolate machine state from the image      | All writable data lives in a separate `/var` partition, created on the machine.  |
-| Give each machine its own identity        | No machine ID, SSH host key or local setting is shipped in the image.            |
+The workstation is a dedicated, hardened machine used by one administrator to connect to SecNumCloud qualified infrastructures. SecNumCloud requires administrators to work from such machines.
 
-## Disk layout
+- **User**: one administrator per workstation. Shared workstations are out of scope.
+- **Use**: remote administration (SSH, web consoles) from a GNOME session. No general-purpose use.
+- **Hardware**: x86_64 laptops or desktops with UEFI Secure Boot and a TPM 2.0.
+- **Operating system**: an immutable Debian image built with mkosi. Every workstation runs the image that was built and signed; the workstation keeps its own state apart from it.
+- **Lifecycle**: the image is installed from a signed ISO, then replaced as a whole by A/B updates. Nothing is installed or changed by hand on the workstation (rule RG-01).
 
-| Partition         | Size                  | Content                                                        | Protection                           |
-| ----------------- | --------------------- | -------------------------------------------------------------- | ------------------------------------ |
-| ESP               | 512 MB                | `systemd-boot` and the unified kernel image (UKI)              | None (`esp=unprotected`)             |
-| `root`            | 3 GB                  | The operating system (ext4)                                    | Read-only, verified by dm-verity     |
-| `root-verity`     | 128 MB                | dm-verity hash tree of `root`                                  | Used for verification                |
-| `root-verity-sig` | Small                 | Signature of the root hash                                     | Signed with the build key            |
-| `var`             | Rest of the disk (≥ 1 GB) | Machine state: `/var`, `/home`, `/root`, mutable `/etc` entries | Writable, not encrypted              |
+## Threat model
 
-The first four partitions are produced by the build (`mkosi.repart/`). The `var` partition is not shipped: `systemd-repart` creates it on the target disk at first boot (`usr/lib/repart.d/40-var.conf`). The `root` partition size is fixed so that a second slot can be added later for A/B updates.
+| Attacker | Access | Goals | Examples |
+|---|---|---|---|
+| Thief | Physical, workstation powered off | Read data, credentials, SSH keys | Stolen laptop; disk removed and read on another machine |
+| Physical attacker | Physical, short access, workstation left unattended | Make the workstation run attacker code, then let the administrator use it | Boot another system; modify the disk or the ESP; reset the firmware |
+| Network attacker | Network, no account | Run code on the workstation, intercept sessions | Exposed service; malicious update server |
+| Local attacker | Code running as the administrator or as a service | Persist across reboots, gain root, hide | Malicious tool or extension; exploited browser |
 
-## Signed, read-only root
+Out of scope:
 
-The root partition is protected by [dm-verity](https://docs.kernel.org/admin-guide/device-mapper/verity.html):
+- attacks on the firmware or the hardware themselves (malicious firmware, hardware implants, DMA without IOMMU protection, side channels);
+- an attacker who knows the administrator's credentials and has the workstation or the YubiKey;
+- the security of the administered infrastructures and of the connection to them;
+- compliance and general hardening measures (project 2);
+- AppArmor confinement (SEC-01, SEC-02): AppArmor is not well supported on Debian 14 yet, so the project does not implement it.
 
-- at build time, mkosi computes a hash tree of the `root` partition and signs its root hash with the build key (`mkosi.key` / `mkosi.crt`);
-- at boot, the kernel command line sets `root=dissect` and an image policy, `systemd.image_policy=esp=unprotected:root=signed:swap=unprotected+absent:=ignore`. systemd only mounts a root partition that has a valid verity signature, and ignores any other partition type;
-- every block read from `root` is checked against the hash tree. A modified block causes a read error instead of returning altered data. Corrupting 8 MB of the root partition prevents it from being mounted (tested in #13).
+## Security model
 
-The root filesystem is mounted read-only (`ro`): `/usr` and `/etc` cannot be modified at runtime, even by root.
+### Trust boundaries
 
-## Read-only `/etc` and `/var/etc`
+| Trusted | Not trusted |
+|---|---|
+| UEFI firmware and its Secure Boot keys | The ESP (not encrypted, not integrity-protected) |
+| The signing keys of the project (`mkosi.key`) | The `/var` partition, read from the disk |
+| The signed image: `systemd-boot`, the UKI, the root partition | The network |
+| The TPM 2.0 | Removable devices |
 
-`/etc` is part of the verified root, so it is read-only too. A few entries must stay writable for the system to work. These entries are replaced at build time by symbolic links to `/var/etc`:
+The boundary is the signature: what the firmware, `systemd-boot` and systemd accept is what the signing key produced. Everything written on the workstation is untrusted until it is checked.
 
-```text
-/etc/hostname  ->  /var/etc/hostname
-/etc/hosts     ->  /var/etc/hosts
-...
-```
+### Rules
 
-- The links themselves are part of the signed root: a machine cannot redirect anything that was not redirected at build time.
-- The list of writable entries is `usr/lib/tmpfiles.d/01-var-etc.conf`. Their default content is stored in `/usr/share/factory/var/etc/` and copied to `/var/etc` at boot if missing.
-- `/etc/machine-id` points to `/var/lib/dbus/machine-id`, and `/etc/resolv.conf` to the `systemd-resolved` stub in `/run`.
-- The build fails (`finalize-tmpfiles-etc`) if a package ships a tmpfiles.d rule that would create something in `/etc` without a redirection. A new writable entry therefore has to be declared on purpose.
-- The services that change these settings (`systemd-hostnamed`, `systemd-timedated`, `systemd-localed`, `systemd-firstboot`) write to `/var/etc`, through the `SYSTEMD_ETC_*` variables and `ReadWritePaths=/var/etc`.
+1. The firmware only starts code signed with the project keys (Secure Boot).
+2. The system only mounts a root partition whose dm-verity root hash is signed.
+3. The system is read-only: `/usr` and `/etc` cannot be changed on the workstation, even by root.
+4. The only writable area is `/var`. It holds data and state, never code that is run at boot.
+5. The image holds no secret and no identifier specific to a machine.
+6. Data at rest is encrypted, and unlocked automatically only if the boot chain was not altered (TPM2).
+7. The session is opened without a password, with an encrypted home and a YubiKey.
+8. Only code from the verified `/usr` and from signed extensions runs (IPE).
 
-Everything else in `/etc` is fixed by the image. As a consequence, tools that write to `/etc/passwd`, `/etc/shadow` or `/etc/group` (`passwd`, `useradd`) do not work.
+## Implementation
 
-## `/var`: the only writable area
+| Rule | Component | Covers | Status |
+|---|---|---|---|
+| 1 | Secure Boot, signed `systemd-boot` and UKI | Physical attacker booting modified code | Done (PRI-01) |
+| 2, 3 | Signed dm-verity root, read-only `/etc` | Physical attacker modifying the disk, local attacker persisting in the system | Done |
+| 4 | `/var` partition, created at first boot | Separates state from the image | Done; `/var` is not encrypted |
+| 5 | Per-machine identity | Two workstations never share keys or identifiers | Done |
+| 6 | LUKS2 with TPM2 and recovery key | Thief reading the disk | Planned (KEY-01) |
+| 7 | systemd-homed, FIDO2 | Thief reading the home directory; stolen password | Planned (AUT-01, FID-02) |
+| 8 | Signed extensions, IPE | Local attacker running or installing code | Planned (EXT-01, SEC-03) |
 
-- `/var` is mounted from the initrd (`systemd.mount-extra=PARTLABEL=CCBDos-var:/var:ext4:x-initrd.mount`), so the links to `/var/etc` work from the very start of the system.
-- `/home` and `/root` are bind mounts of `/var/home` and `/var/roothome`: there is no separate home partition.
-- The system journal is persistent and limited to 1 GB.
-- The partition is declared with `FactoryReset=yes`. A factory reset erases it and recreates it empty at the next boot, which brings the machine back to the state of the image.
+### Boot chain
 
-## Per-machine identity
+TODO
 
-The image contains no secret and no identifier specific to a machine:
+### Disk layout
 
-| Item           | In the image                         | Created at first boot                                                  |
-| -------------- | ------------------------------------ | ---------------------------------------------------------------------- |
-| Machine ID     | `uninitialized`                      | Generated by systemd and saved in `/var/lib/dbus/machine-id`.          |
-| SSH host key   | Removed (`RemoveFiles=`)             | `sshd-keygen.service` generates an Ed25519 key in `/var/etc/ssh/`.     |
-| Hostname, timezone | Not set                          | Asked by `systemd-firstboot`, or read from systemd credentials.        |
-| Locale, keymap | Defaults `C.UTF-8` and `fr`          | Not asked; change them by editing `/etc/locale.conf` and `/etc/vconsole.conf` (stored in `/var/etc`). |
-| SSH access     | No authorised key                    | Provided as a credential (`ssh.authorized_keys.root`), see `just vm-create`. |
+| Partition | Size | Content | Protection |
+|---|---|---|---|
+| ESP | 512 MB | `systemd-boot` and the UKI | Signatures checked by the firmware; the partition itself is not protected |
+| `root` | 3 GB | The operating system (ext4) | Read-only, verified by dm-verity |
+| `root-verity` | 128 MB | dm-verity hash tree of `root` | Used for verification |
+| `root-verity-sig` | Small | Signature of the root hash | Signed with the project key |
+| `var` | Rest of the disk (at least 1 GB) | Machine state: `/var`, `/home`, `/root`, mutable `/etc` entries | Writable, not encrypted |
 
-Two machines installed from the same image therefore never share keys or identifiers.
+The first four partitions are produced by the build (`mkosi.repart/`). `systemd-repart` creates `var` on the target disk at first boot (`usr/lib/repart.d/40-var.conf`). The root size is fixed to leave room for a second root slot (A/B updates).
 
-## Console access and the `dev` profile
+### Read-only `/etc`
 
-In normal builds, the initrd keeps systemd's default behaviour: the `emergency` and `rescue` targets run `sulogin`, which requires the root password.
+`/etc` is on the verified root. The few entries that must stay writable are symbolic links to `/var/etc`, created at build time:
 
-The `dev` profile, used together with a target (`--profile=cloudimg,dev`), deliberately weakens this to make debugging possible:
+- the links are part of the signed root: the workstation cannot redirect anything that was not redirected at build time;
+- the list is `usr/lib/tmpfiles.d/01-var-etc.conf`; default contents are in `/usr/share/factory/var/etc/` and copied to `/var/etc` at boot if missing;
+- the build fails (`finalize-tmpfiles-etc`) if a package would create something in `/etc` without a redirection;
+- `systemd-hostnamed`, `systemd-timedated`, `systemd-localed` and `systemd-firstboot` write to `/var/etc`.
 
-- `emergency.service` and `rescue.service` in the initrd run `bash` directly on the console, without `sulogin`;
-- root is logged in automatically on the consoles (`Autologin=yes`).
+Tools that write `/etc/passwd`, `/etc/shadow` or `/etc/group` (`passwd`, `useradd`) do not work on the workstation.
 
-!!! danger "Never deploy a `dev` image"
-    An image built with the `dev` profile gives a root shell to anyone with console access. It must only be used for development and testing.
+### Package database
+
+The dpkg database is on the verified root, in `/usr/lib/sysimage/dpkg`. `/var/lib/dpkg` holds symbolic links to it, created at boot by `tmpfiles.d/dpkg.conf`, and a `status` file rebuilt at each boot. The package inventory therefore matches the signed image. The links are on `/var`: root can redirect them, and a redirected link is kept across reboots.
+
+### Per-machine identity
+
+| Item | In the image | Created at first boot |
+|---|---|---|
+| Machine ID | `uninitialized` | Generated by systemd, saved in `/var/lib/dbus/machine-id` |
+| SSH host key | Removed | `sshd-keygen.service` generates an Ed25519 key in `/var/etc/ssh/` |
+| Hostname, timezone | Not set | Asked by `systemd-firstboot`, or read from systemd credentials |
+| SSH access | No authorized key | Given as a credential (`ssh.authorized_keys.root`), see `just vm-create` |
+
+### Development profiles
+
+`dev` and `test` weaken the image on purpose and must never be delivered:
+
+- `dev`: root shell without password on the consoles, emergency and rescue shells without `sulogin` in the initrd;
+- `test`: root shell on the `hvc1` virtio console and an account with a known password, for the autopkgtest bench ([Tests](../development/tests.md)).
 
 ## Known gaps
 
-The following points are not covered yet:
-
-- **No Secure Boot.** The ESP is not protected and the UKI is not signed. Today, the chain of trust starts at the UKI, not at the firmware.
-- **`/var` is neither encrypted nor integrity-protected.** Its content, including the writable `/etc` entries (`hosts`, `crypttab`, `credstore`…) and the SSH host key, can be read or changed by someone with offline access to the disk.
-- **Development signing keys.** Each developer generates their own key with `mkosi genkey`. There is no production key or key management process yet (see [Key management](../administration/keys.md)).
-- **TPM 2.0 is not used.** `systemd-tpm2-setup-early.service` currently fails at boot.
-- **No A/B updates.** The layout leaves room for a second root slot, but updates are not implemented (see [Updates](../administration/updates.md)).
+- **No disk encryption.** `/var`, with `/home`, the SSH host key and the writable `/etc` entries, can be read or changed offline. Covered by KEY-01.
+- **TPM 2.0 not used yet.** It is present and usable (`systemd-analyze has-tpm2`), but nothing is sealed to it.
+- **Development keys only.** Each developer generates their own key (`just genkey`); there is no production key nor key management process (see [Key management](../administration/keys.md)).
+- **No IPE policy.** Any code reachable from `/var` or `/tmp` can run. Covered by SEC-03.
+- **No A/B updates.** The layout leaves room for a second root slot (see [Updates](../administration/updates.md)).
