@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Source des mises à jour : URL du serveur dans les transferts sysupdate et clé
+# publique qui vérifie SHA256SUMS.gpg. Lancé par mkosi.finalize.
+
+# Ce script permet de ne pas avoir à écrire en dure les url
+
+set -eu -o pipefail
+
+: "${UPDATE_URL:?UPDATE_URL vide : CCBD_UPDATE_URL dans .env, ou UPDATE_URL=<url> mkosi build}"
+
+pubring="$SRCDIR/mkosi.gnupg/import-pubring.pgp"
+[[ -f "$pubring" ]] || { echo "Clé publique absente ($pubring) : lancer 'just gpgkey'" >&2; exit 1; }
+
+install -D -m 0644 "$pubring" "$BUILDROOT/usr/lib/systemd/import-pubring.pgp"
+
+sed -i "s|@UPDATE_URL@|${UPDATE_URL}|" "$BUILDROOT"/usr/lib/sysupdate.d/*.transfer

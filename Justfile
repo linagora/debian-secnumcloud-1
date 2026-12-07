@@ -9,6 +9,8 @@
 #   just clean [srv]                 remise à zéro : sorties, cache et outillage mkosi
 #   just shell [srv]                 shell de débogage (conteneur de build ou serveur)
 #   just vm-create [no-firstboot]    VM depuis le dernier build de mkosi.output
+#   just gpgkey [srv]                clé GPG de dev qui signe SHA256SUMS (srv : copie la clé locale)
+#   just test                        tests autopkgtest sur le dernier build 'baremetal,test'
 # !! 'just build srv' = profil 'srv' (inexistant) : toujours donner le profil avant le lieu.
 #
 # Profils mkosi (mkosi.profiles/), séparés par ',' : une cible obligatoire, puis des options
@@ -18,12 +20,14 @@
 #     desktop     poste d'administration : noyau linux-image-amd64 + bureau GNOME (GDM)
 #   Options :
 #     dev         initrd de débogage : console d'urgence en bash, sans sulogin (jamais en production)
-#   Exemples : cloudimg | cloudimg,dev | baremetal | baremetal,dev | desktop | desktop,dev
+#     test        compte de test pour 'just test' (jamais livré, avec baremetal, sans dev)
+#   Exemples : cloudimg | cloudimg,dev | baremetal | baremetal,dev | baremetal,test | desktop | desktop,dev
 #
 # Réglages propres à chacun : variables d'environnement, ou fichier .env local (ignoré par git)
 #   CCBD_PROFILE=cloudimg             profils par défaut de 'just build'
 #   CCBD_REMOTE=ccbd                  alias SSH du serveur de build
 #   CCBD_SSH_KEY=~/.ssh/id_ed25519    clé SSH injectée dans la VM (la .pub doit exister)
+#   CCBD_UPDATE_URL=http://192.168.122.1:8080/   serveur de mise à jour inscrit dans l'image (figé au build)
 
 set shell := ["bash", "-euo", "pipefail", "-c"]
 set dotenv-load
@@ -61,6 +65,10 @@ stamp  := `date +%F_%H-%M-%S`
 
 # Profils mkosi par défaut (voir l'en-tête) : une cible (cloudimg | baremetal | desktop), plus ",dev" pour le débogage
 profile := env("CCBD_PROFILE", "cloudimg")
+
+# Serveur de mise à jour inscrit dans l'image (transferts sysupdate). Défaut : la machine hôte vue
+# depuis une VM du réseau libvirt "default" (serveur local de test)
+update_url := env("CCBD_UPDATE_URL", "http://192.168.122.1:8080/")
 
 [private]
 default:
@@ -102,6 +110,34 @@ genkey-docker:
     {{docker}} {{image}} genkey
     docker run --rm -v "$PWD":/work --entrypoint chown {{image}} "$(id -u):$(id -g)" mkosi.key mkosi.crt
 
+# Trousseau mkosi.gnupg/ (ignoré par git). srv : même clé sur le serveur, la VM accepte alors les builds des deux lieux.
+
+# Génère la clé GPG de dev qui signe SHA256SUMS : where = docker (défaut, en local) ou srv (copie la clé locale)
+[group('build')]
+gpgkey where="docker":
+    just gpgkey-{{where}}
+
+# Clé sans phrase de passe : clé de dev uniquement
+[private]
+gpgkey-docker:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    test ! -e mkosi.gnupg || { echo "Clé GPG déjà présente (mkosi.gnupg/) : rien n'est fait" >&2; exit 1; }
+    mkdir -m 700 mkosi.gnupg
+    gpg --homedir mkosi.gnupg --batch --passphrase '' \
+        --quick-gen-key "CCBDos dev $(whoami)@$(hostname) <dev@ccbdos.invalid>" ed25519 sign never
+    gpg --homedir mkosi.gnupg --export > mkosi.gnupg/import-pubring.pgp
+    gpgconf --homedir mkosi.gnupg --kill gpg-agent
+    gpg --homedir mkosi.gnupg --list-keys
+
+[private]
+gpgkey-srv:
+    test -f mkosi.gnupg/import-pubring.pgp || { echo "Pas de clé GPG locale : lancer 'just gpgkey'" >&2; exit 1; }
+    ssh {{remote}} 'test ! -e {{rdir}}/mkosi.gnupg' \
+        || { echo "Clé GPG déjà présente sur {{remote}}:{{rdir}} (mkosi.gnupg/) : rien n'est fait" >&2; exit 1; }
+    ssh {{remote}} 'mkdir -p {{rdir}}'
+    rsync -a --exclude 'S.*' mkosi.gnupg/ {{remote}}:{{rdir}}/mkosi.gnupg/
+
 # --- Serveur ---------------------------------------------------------------
 
 # Envoie le dossier de travail sur le serveur (sans .git ni fichiers ignorés par git)
@@ -114,22 +150,23 @@ sync:
 build-srv profiles: sync
     ssh {{remote}} 'test -f {{rdir}}/mkosi.key && test -f {{rdir}}/mkosi.crt' \
         || { echo "Clé de signature verity absente sur {{remote}}:{{rdir}} (mkosi.key/mkosi.crt) : lancer 'just genkey srv'" >&2; exit 1; }
+    ssh {{remote}} 'test -f {{rdir}}/mkosi.gnupg/import-pubring.pgp' \
+        || { echo "Clé GPG absente sur {{remote}}:{{rdir}} (mkosi.gnupg/) : lancer 'just gpgkey srv'" >&2; exit 1; }
     mkdir -p logs
-    ssh {{remote}} 'cd {{rdir}} && rm -rf {{out}} && mkdir {{out}} && mkosi --profile={{profiles}} -B -ff build' 2>&1 | tee "logs/{{stamp}}_build-srv.log"
+    ssh {{remote}} 'cd {{rdir}} && rm -rf {{out}} && mkdir {{out}} && GNUPGHOME="$PWD/mkosi.gnupg" UPDATE_URL="{{update_url}}" mkosi --profile={{profiles}} -B -ff build' 2>&1 | tee "logs/{{stamp}}_build-srv.log"
 
-# Télécharge le dernier build serveur (image compressée en zstd pour le transfert)
+# Télécharge le dernier build serveur : image, partitions et UKI (déjà compressées par mkosi), SHA256SUMS et sa signature
 [group('build')]
 fetch:
     #!/usr/bin/env bash
     set -euo pipefail
     v=$(ssh {{remote}} 'cat {{rdir}}/mkosi.version')
     echo "Version : $v"
-    ssh {{remote}} "cd {{rdir}}/{{out}} && for f in *_${v}_*.raw; do zstd -T0 -3 -f -q \"\$f\"; done"
     mkdir -p {{out}}
-    rsync -a --info=progress2 --exclude '*.raw' "{{remote}}:{{rdir}}/{{out}}/*_${v}_*" {{out}}/
-    for f in {{out}}/*_${v}_*.raw.zst; do zstd -d -f -q --rm "$f"; done
+    rsync -a --info=progress2 --include="*_${v}_*" --include='SHA256SUMS*' --exclude='*' \
+        "{{remote}}:{{rdir}}/{{out}}/" {{out}}/
     echo "$v" > mkosi.version
-    ls -lsh {{out}}/*_${v}_*
+    ls -lsh {{out}}/
 
 [private]
 shell-srv:
@@ -152,11 +189,13 @@ docker-image:
 build-docker profiles: docker-image
     test -f mkosi.key && test -f mkosi.crt \
         || { echo "Clé de signature verity absente (mkosi.key/mkosi.crt) : lancer 'just genkey'" >&2; exit 1; }
+    test -f mkosi.gnupg/import-pubring.pgp \
+        || { echo "Clé GPG absente (mkosi.gnupg/) : lancer 'just gpgkey'" >&2; exit 1; }
     mkdir -p logs
     docker run --rm -v "$PWD":/work --entrypoint rm {{image}} -rf {{out}}
     mkdir {{out}}
-    {{docker}} {{image}} --profile={{profiles}} -B -ff build 2>&1 | tee "logs/{{stamp}}_build-docker.log"
-    docker run --rm -v "$PWD":/work --entrypoint chown {{image}} -R "$(id -u):$(id -g)" {{out}} mkosi.version .mkosi-private
+    {{docker}} -e GNUPGHOME=/work/mkosi.gnupg -e UPDATE_URL="{{update_url}}" {{image}} --profile={{profiles}} -B -ff build 2>&1 | tee "logs/{{stamp}}_build-docker.log"
+    docker run --rm -v "$PWD":/work --entrypoint chown {{image}} -R "$(id -u):$(id -g)" {{out}} mkosi.version .mkosi-private mkosi.gnupg
 
 [private]
 shell-docker: docker-image
@@ -175,7 +214,7 @@ vm-create mode="firstboot":
     #!/usr/bin/env bash
     set -euo pipefail
     [[ "{{mode}}" == firstboot || "{{mode}}" == no-firstboot ]] || { echo "Mode inconnu '{{mode}}' : firstboot ou no-firstboot" >&2; exit 1; }
-    img="{{out}}/CCBDos_$(cat mkosi.version 2>/dev/null || true)_x86-64.raw"
+    img="{{out}}/CCBDos_$(cat mkosi.version 2>/dev/null || true)_x86-64.raw.zst"
     [[ -f "$img" ]] || { echo "Aucune image dans {{out}} : lancer 'just build' ou 'just fetch'" >&2; exit 1; }
     # TPM2 émulé (swtpm) et firmware UEFI secure boot (OVMF) requis : on demande à libvirt ce qu'il
     # sait faire, indépendamment de la distribution (prérequis : docs/getting-started/vm.md)
@@ -187,7 +226,8 @@ vm-create mode="firstboot":
     just vm-destroy
     # Copie de travail dans ~/.vm : l'image de build reste intacte
     mkdir -p {{vm_dir}}
-    cp --sparse=always "$img" {{vm_dir}}/{{vm_name}}.raw
+    # Image compressée en zstd par mkosi (CompressOutput=) : décompressée dans ~/.vm, creuse
+    zstd -d -q -f "$img" -o {{vm_dir}}/{{vm_name}}.raw
     truncate -s {{vm_disk}} {{vm_dir}}/{{vm_name}}.raw
     # Credentials systemd transmis via SMBIOS : clé SSH toujours, réponses de firstboot en mode no-firstboot
     creds=("ssh.authorized_keys.root=$(cat {{ssh_key}}.pub)")
@@ -263,3 +303,28 @@ vm-destroy:
         virsh {{virsh_c}} undefine {{vm_name}} --nvram --tpm
     fi
     rm -f {{vm_dir}}/{{vm_name}}.raw
+
+# --- Tests -----------------------------------------------------------------
+
+# Lance les tests autopkgtest sur le dernier build 'baremetal,test'
+[group('test')]
+test:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    img="{{out}}/CCBDos-test_$(cat mkosi.version 2>/dev/null || true)_x86-64.raw"
+    [[ -f "$img" ]] || { echo "Aucune image test dans {{out}} : lancer 'just build baremetal,test'" >&2; exit 1; }
+    # autopkgtest échange avec la VM par un dossier partagé en 9p, absent du noyau cloud : refusé avant de démarrer
+    if grep -aq -- '-cloud-amd64' "${img%.raw}.efi"; then
+        echo "Image cloudimg : autopkgtest a besoin du 9p, absent du noyau cloud. Les tests ne fonctionnent qu'avec baremetal : lancer 'just build baremetal,test'" >&2
+        exit 1
+    fi
+    for cmd in autopkgtest qemu-system-x86_64 qemu-img swtpm; do
+        command -v "$cmd" >/dev/null || { echo "$cmd absent (prérequis : docs/development/tests.md)" >&2; exit 1; }
+    done
+    [[ -f /usr/share/OVMF/OVMF_CODE_4M.secboot.fd ]] || { echo "Firmware UEFI secure boot absent : installer ovmf" >&2; exit 1; }
+    [[ -w /dev/kvm ]] || { echo "/dev/kvm inaccessible : ajouter l'utilisateur au groupe kvm" >&2; exit 1; }
+    mkdir -p {{vm_dir}}
+    qemu-img convert -O qcow2 "$img" {{vm_dir}}/ccbdos-test.qcow2
+    # Espace libre pour /var, créé au premier démarrage (comme dans vm-create)
+    qemu-img resize {{vm_dir}}/ccbdos-test.qcow2 {{vm_disk}}
+    tests/autopkgtest/autopkgtest.sh {{vm_dir}}/ccbdos-test.qcow2

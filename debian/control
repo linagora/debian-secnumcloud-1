@@ -1,0 +1,10 @@
+Source: ccbdos
+Section: misc
+Priority: optional
+Maintainer: CCBDos <ccbdos@localhost>
+Standards-Version: 4.7.2
+
+Package: ccbdos
+Architecture: all
+Description: CCBDos image tests
+ Not a real package: only carries the autopkgtest tests of the image.

@@ -1,0 +1,16 @@
+#!/bin/sh
+set -eu
+# La base dpkg est dans /usr, lisible et cohérente
+[ "$(readlink /var/lib/dpkg/info)" = /usr/lib/sysimage/dpkg/info ]
+dpkg-query -W systemd
+
+# Seuls écarts admis à dpkg --audit : les liens de /var/lib/dpkg vers /usr/lib/sysimage/dpkg
+# (ADR-0004). Un lien qui pointe ailleurs, ou tout autre problème, fait échouer le test.
+audit=$(LC_ALL=C dpkg --audit)
+for link in /var/lib/dpkg/*; do
+    name=${link##*/}
+    [ -L "$link" ] && [ "$(readlink "$link")" = "/usr/lib/sysimage/dpkg/$name" ] || continue
+    audit=$(printf '%s\n' "$audit" | grep -vxE "pathname '$name' in database directory is not a (regular file|directory)" || true)
+done
+echo "$audit"
+[ -z "$audit" ]

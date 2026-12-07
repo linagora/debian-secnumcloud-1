@@ -1,0 +1,17 @@
+# Signature du hash racine verity
+[Transfer]
+ProtectVersion=%A
+Verify=yes
+
+[Source]
+Type=url-file
+Path=@UPDATE_URL@
+MatchPattern=%M_@v_%a.root-%a-verity-sig.@u.raw.zst
+
+[Target]
+Type=partition
+Path=auto
+MatchPattern=%M_@v_sig
+MatchPartitionType=root-verity-sig
+PartitionFlags=0
+ReadOnly=1
