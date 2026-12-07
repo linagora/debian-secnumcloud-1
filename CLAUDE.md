@@ -13,7 +13,7 @@ Documentation site: <https://linagora.github.io/debian-secnumcloud-1/>, built fr
 |---|---|
 | `mkosi.conf`, `clean.conf` | disk image: distribution, partitions, kernel command line, image cleanup |
 | `mkosi.images/core/` | base tree shared by every image (packages, `mkosi.extra/`, finalize scripts) |
-| `mkosi.images/core/mkosi.profiles/`, `mkosi.profiles/` | mkosi profiles (`cloudimg`, `baremetal`, `dev`) |
+| `mkosi.images/core/mkosi.profiles/`, `mkosi.profiles/` | mkosi profiles (`cloudimg`, `baremetal`, `desktop`, `dev`) |
 | `mkosi.repart/` | partitions of the built image (ESP, root, verity) |
 | `mkosi.images/core/mkosi.extra/usr/lib/repart.d/` | partitions created at first boot (`/var`) |
 | `mkosi.initrd.conf/` | initrd configuration |
@@ -100,7 +100,7 @@ Applies to everything written for this repository: issues, PRs, commits, comment
 
 ## Vocabulary
 
-- **profile**: an mkosi profile only (`cloudimg`, `baremetal`: target, exactly one; `dev`: option).
+- **profile**: an mkosi profile only (`cloudimg`, `baremetal`, `desktop`: target, exactly one; `dev`: option).
 - **bundle**: a system or configuration extension (sysext / confext) grouping tools for one use.
 - **core**: the base tree in `mkosi.images/core/`, shared by every image.
 

@@ -15,9 +15,10 @@
 #   Cibles (une seule) :
 #     cloudimg    VM / cloud : noyau linux-image-cloud-amd64 + qemu-guest-agent (défaut)
 #     baremetal   machine physique : noyau linux-image-amd64 (pilotes matériels complets)
+#     desktop     poste d'administration : noyau linux-image-amd64 + bureau GNOME (GDM)
 #   Options :
 #     dev         initrd de débogage : console d'urgence en bash, sans sulogin (jamais en production)
-#   Exemples : cloudimg | cloudimg,dev | baremetal | baremetal,dev
+#   Exemples : cloudimg | cloudimg,dev | baremetal | baremetal,dev | desktop | desktop,dev
 #
 # Réglages propres à chacun : variables d'environnement, ou fichier .env local (ignoré par git)
 #   CCBD_PROFILE=cloudimg             profils par défaut de 'just build'
@@ -58,14 +59,14 @@ docker := "docker run --rm --privileged -v \"$PWD\":/work"
 out    := "mkosi.output"
 stamp  := `date +%F_%H-%M-%S`
 
-# Profils mkosi par défaut (voir l'en-tête) : une cible (cloudimg | baremetal), plus ",dev" pour le débogage
+# Profils mkosi par défaut (voir l'en-tête) : une cible (cloudimg | baremetal | desktop), plus ",dev" pour le débogage
 profile := env("CCBD_PROFILE", "cloudimg")
 
 [private]
 default:
     @just --list
 
-# Build de l'image : profiles = cloudimg (défaut) | baremetal [,dev] ; where = docker (défaut) ou srv (serveur ccbd à TELECOM)
+# Build de l'image : profiles = cloudimg (défaut) | baremetal | desktop [,dev] ; where = docker (défaut) ou srv (serveur ccbd à TELECOM)
 [group('build')]
 build profiles=profile where="docker":
     just build-{{where}} {{profiles}}
