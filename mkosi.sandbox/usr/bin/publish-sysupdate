@@ -1,0 +1,25 @@
+#!/bin/bash
+# Copyright (C) 2026 Alexandre Pujol <alexandre@pujol.io>
+# SPDX-License-Identifier: LGPL-2.1-or-later
+
+# Range les sorties comme sysupdate les lit : un manifeste SHA256SUMS et sa
+# signature SHA256SUMS.gpg (sysupdate.d(5)), produits par mkosi (Checksum=, Sign=).
+# Image disque : dans le dossier de sortie lui-même. Extension : dans son
+# sous-dossier <nom>/ (étape 16). Lancé par mkosi.postoutput.
+
+set -eu -o pipefail
+
+image="$(jq -r .Image "$MKOSI_CONFIG")"
+output="$(jq -r .Output "$MKOSI_CONFIG")"
+
+dir="$OUTPUTDIR"
+case "$(jq -r .Format "$MKOSI_CONFIG")" in
+sysext | confext)
+    dir="$OUTPUTDIR/$image"
+    mkdir -p "$dir"
+    ln -f "$OUTPUTDIR/$output".raw* "$dir/"
+    ;;
+esac
+
+ln -f "$OUTPUTDIR/$output.SHA256SUMS" "$dir/SHA256SUMS"
+ln -f "$OUTPUTDIR/$output.SHA256SUMS.gpg" "$dir/SHA256SUMS.gpg"
