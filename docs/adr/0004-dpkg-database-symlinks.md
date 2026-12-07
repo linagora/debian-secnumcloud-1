@@ -1,6 +1,6 @@
 # ADR-0004: dpkg database reached through symlinks in /var/lib/dpkg
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-07
 - **Deciders**: CCBD group
 - **Related issue**: #28

@@ -1,6 +1,6 @@
 # ADR-0005: Installer partition scheme layout
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-07
 - **Deciders**: crocogab
 - **Related issue**: #34
