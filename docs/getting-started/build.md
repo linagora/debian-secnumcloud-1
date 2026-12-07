@@ -97,7 +97,7 @@ The image is built for one target, chosen with an mkosi profile in `mkosi.profil
 |---|---|---|
 | `cloudimg` | target (default) | VM or cloud: kernel `linux-image-cloud-amd64`, `qemu-guest-agent` |
 | `baremetal` | target | physical machine: kernel `linux-image-amd64` (full hardware drivers) |
-| `desktop` | target | administration workstation: kernel `linux-image-amd64`, GNOME desktop and GDM login screen |
+| `desktop` | target | administration workstation: kernel `linux-image-amd64`, GNOME desktop and GDM login screen, sound, wifi, media and sensor drivers |
 | `dev` | option | debug initrd: emergency shell in bash, without `sulogin` (never in production) |
 
 ```sh
@@ -108,6 +108,14 @@ just build desktop,dev srv  # desktop target with the dev option, on the server
 The profiles come before the location: `just build srv` would look for a profile named `srv`.
 
 The `desktop` target has no user account: GDM shows its login screen, but nobody can log in. Creating a `systemd-homed` account at first boot is tracked in [#38](https://github.com/linagora/debian-secnumcloud-1/issues/38). AppArmor (apparmor.d) is not installed.
+
+### Kernel modules
+
+`clean.conf` removes kernel modules that a server does not need, for every target: sound (`/sound/`), sensors (`/drivers/iio/`), cameras and video (`/drivers/media/`), wifi (`/drivers/net/wireless/`) and InfiniBand (`/drivers/infiniband/`).
+
+The `desktop` target restores all of them except InfiniBand, with its own `KernelModules=` list. mkosi reads the profile after `mkosi.conf`, and for `KernelModules=` the last matching pattern wins (see `mkosi(1)`): the positive patterns of the profile override the exclusions of `clean.conf`. The profile also installs the firmware (`firmware-iwlwifi`, `firmware-realtek`, `firmware-atheros`, `firmware-sof-signed`, `firmware-intel-sound`) and the user space services that use these drivers: `wpasupplicant`, `wireless-regdb`, `iio-sensor-proxy`.
+
+A module excluded by `clean.conf` stays in the image when a kept module depends on it. GPU drivers keep part of `/drivers/media/`, and `nvme-rdma` keeps the RDMA core (`ib_core`, `rdma_cm`). This applies to every target.
 
 ## Image structure
 
