@@ -114,7 +114,7 @@ build-srv profiles: sync
     ssh {{remote}} 'test -f {{rdir}}/mkosi.key && test -f {{rdir}}/mkosi.crt' \
         || { echo "Clé de signature verity absente sur {{remote}}:{{rdir}} (mkosi.key/mkosi.crt) : lancer 'just genkey srv'" >&2; exit 1; }
     mkdir -p logs
-    ssh {{remote}} 'cd {{rdir}} && rm -rf {{out}} && mkdir {{out}} && mkosi --profile={{profiles}} -B -f build' 2>&1 | tee "logs/{{stamp}}_build-srv.log"
+    ssh {{remote}} 'cd {{rdir}} && rm -rf {{out}} && mkdir {{out}} && mkosi --profile={{profiles}} -B -ff build' 2>&1 | tee "logs/{{stamp}}_build-srv.log"
 
 # Télécharge le dernier build serveur (image compressée en zstd pour le transfert)
 [group('build')]
@@ -154,7 +154,7 @@ build-docker profiles: docker-image
     mkdir -p logs
     docker run --rm -v "$PWD":/work --entrypoint rm {{image}} -rf {{out}}
     mkdir {{out}}
-    {{docker}} {{image}} --profile={{profiles}} -B -f build 2>&1 | tee "logs/{{stamp}}_build-docker.log"
+    {{docker}} {{image}} --profile={{profiles}} -B -ff build 2>&1 | tee "logs/{{stamp}}_build-docker.log"
     docker run --rm -v "$PWD":/work --entrypoint chown {{image}} -R "$(id -u):$(id -g)" {{out}} mkosi.version .mkosi-private
 
 [private]
