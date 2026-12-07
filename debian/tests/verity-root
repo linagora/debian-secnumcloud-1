@@ -1,0 +1,8 @@
+#!/bin/sh
+set -eu
+# La racine est un volume dm-verity monté en lecture seule
+dev=$(mountpoint -d /)
+uuid=$(cat "/sys/dev/block/$dev/dm/uuid")
+echo "racine : $dev $uuid"
+case $uuid in CRYPT-VERITY-*) ;; *) exit 1 ;; esac
+if touch /usr/test-verity 2>/dev/null; then echo "/usr est modifiable"; exit 1; fi
