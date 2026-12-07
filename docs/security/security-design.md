@@ -125,4 +125,4 @@ The dpkg database is on the verified root, in `/usr/lib/sysimage/dpkg`. `/var/li
 - **TPM 2.0 not used yet.** It is present and usable (`systemd-analyze has-tpm2`), but nothing is sealed to it.
 - **Development keys only.** Each developer generates their own key (`just genkey`); there is no production key nor key management process (see [Key management](../administration/keys.md)).
 - **No IPE policy.** Any code reachable from `/var` or `/tmp` can run. Covered by SEC-03.
-- **No A/B updates.** The layout leaves room for a second root slot (see [Updates](../administration/updates.md)).
+- **A/B updates not tested end to end.** `systemd-sysupdate` downloads the root partitions and the UKI, and checks them against a signed `SHA256SUMS`, but a full update has not been tested yet.
