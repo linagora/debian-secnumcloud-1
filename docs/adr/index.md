@@ -17,3 +17,4 @@ An ADR is never deleted: if it is replaced, its status becomes **Superseded by A
 |---|---|---|
 | [0001](0001-documentation-tool-zensical.md) | Documentation tool: Zensical | Proposed |
 | [0002](0002-hosting-github-pages.md) | Documentation hosting: GitHub Pages | Proposed |
+| [0005](0005-repart-scheme-layout.md) | Layout of the partitioning schemes for the installer | Proposed |
