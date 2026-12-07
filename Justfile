@@ -311,20 +311,22 @@ vm-destroy:
 test:
     #!/usr/bin/env bash
     set -euo pipefail
-    img="{{out}}/CCBDos-test_$(cat mkosi.version 2>/dev/null || true)_x86-64.raw"
+    img="{{out}}/CCBDos-test_$(cat mkosi.version 2>/dev/null || true)_x86-64.raw.zst"
     [[ -f "$img" ]] || { echo "Aucune image test dans {{out}} : lancer 'just build baremetal,test'" >&2; exit 1; }
     # autopkgtest échange avec la VM par un dossier partagé en 9p, absent du noyau cloud : refusé avant de démarrer
-    if grep -aq -- '-cloud-amd64' "${img%.raw}.efi"; then
+    if grep -aq -- '-cloud-amd64' "${img%.raw.zst}.efi"; then
         echo "Image cloudimg : autopkgtest a besoin du 9p, absent du noyau cloud. Les tests ne fonctionnent qu'avec baremetal : lancer 'just build baremetal,test'" >&2
         exit 1
     fi
-    for cmd in autopkgtest qemu-system-x86_64 qemu-img swtpm; do
+    for cmd in autopkgtest qemu-system-x86_64 qemu-img swtpm zstd; do
         command -v "$cmd" >/dev/null || { echo "$cmd absent (prérequis : docs/development/tests.md)" >&2; exit 1; }
     done
     [[ -f /usr/share/OVMF/OVMF_CODE_4M.secboot.fd ]] || { echo "Firmware UEFI secure boot absent : installer ovmf" >&2; exit 1; }
     [[ -w /dev/kvm ]] || { echo "/dev/kvm inaccessible : ajouter l'utilisateur au groupe kvm" >&2; exit 1; }
     mkdir -p {{vm_dir}}
-    qemu-img convert -O qcow2 "$img" {{vm_dir}}/ccbdos-test.qcow2
+    zstd -d -q -f "$img" -o {{vm_dir}}/ccbdos-test.raw
+    qemu-img convert -O qcow2 {{vm_dir}}/ccbdos-test.raw {{vm_dir}}/ccbdos-test.qcow2
+    rm -f {{vm_dir}}/ccbdos-test.raw
     # Espace libre pour /var, créé au premier démarrage (comme dans vm-create)
     qemu-img resize {{vm_dir}}/ccbdos-test.qcow2 {{vm_disk}}
     tests/autopkgtest/autopkgtest.sh {{vm_dir}}/ccbdos-test.qcow2
