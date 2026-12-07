@@ -64,7 +64,7 @@ The boundary is the signature: what the firmware, `systemd-boot` and systemd acc
 
 | Rule | Component | Covers | Status |
 |---|---|---|---|
-| 1 | Secure Boot, signed `systemd-boot` and UKI | Physical attacker booting modified code | Done (PRI-01) |
+| 1 | Secure Boot, signed `systemd-boot` and UKI | Physical attacker booting modified code | Done in VM (PRI-01); key enrollment on hardware not covered |
 | 2, 3 | Signed dm-verity root, read-only `/etc` | Physical attacker modifying the disk, local attacker persisting in the system | Done |
 | 4 | `/var` partition, created at first boot | Separates state from the image | Done; `/var` is not encrypted |
 | 5 | Per-machine identity | Two workstations never share keys or identifiers | Done |
