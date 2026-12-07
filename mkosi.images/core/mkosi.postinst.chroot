@@ -6,3 +6,6 @@ systemctl enable systemd-networkd.service systemd-resolved.service ssh.service
 # Langues proposées par systemd-firstboot (en plus de C.UTF-8)
 sed -i -E 's/^# *((fr_FR|en_US)\.UTF-8 UTF-8)/\1/' /etc/locale.gen
 locale-gen
+
+# Certificats reconnus : ajoute la CA de dev du profil dev (/usr/local/share/ca-certificates)
+update-ca-certificates

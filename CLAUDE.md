@@ -40,11 +40,16 @@ just fetch                           # copy the last server build into mkosi.out
 just vm-create [no-firstboot]        # VM from the last build in mkosi.output/
 just clean [srv]                     # remove outputs, cache and mkosi tools tree
 just gpgkey [srv]                    # dev GPG key signing SHA256SUMS (srv: copy the local key)
+just tls [srv]                       # dev CA and certificate of serve-updates (srv: copy the CA)
+just dev-setup                       # create the missing dev keys (verity, GPG, dev CA)
+just serve-updates                   # local HTTPS update server: https://192.168.122.1:8443/
 ```
 
 The update server written into the image comes from `CCBD_UPDATE_URL` in `.env`
-(default `http://192.168.122.1:8080/`, the host seen from a libvirt VM); without `just`:
-`UPDATE_URL=<url> mkosi build`. It is fixed at build time.
+(default `https://192.168.122.1:8443/`, `just serve-updates` on the host seen from a libvirt VM); without
+`just`: `UPDATE_URL=<url> mkosi build`. It is fixed at build time. Only `dev` images trust the dev CA,
+so A/B update tests use `<target>,dev` builds. Debian ships no `updatectl`: use
+`/usr/lib/systemd/systemd-sysupdate` in the VM. The host firewall must accept TCP 8443 on `virbr0`.
 
 `just build srv` builds a profile named `srv`, which does not exist: always give the profile before the location.
 Docs: `zensical build --clean --strict` must pass, as in CI.
@@ -55,8 +60,10 @@ Never overwrite or delete a log; quote the relevant lines in the issue or PR. `l
 ## Secrets
 
 Never commit, print or copy `mkosi.key`, `mkosi.crt`, `mkosi.local.conf`, `.env` or anything under
-`mkosi.credentials/` or `mkosi.gnupg/`. Each developer generates their own verity signing key (`just genkey`)
-and their own GPG key signing `SHA256SUMS` (`just gpgkey`); its public key is copied into the image at build.
+`mkosi.credentials/`, `mkosi.gnupg/` or `.tls/`. Each developer creates their own development keys with
+`just dev-setup`: verity signing key (`just genkey`), GPG key signing `SHA256SUMS` (`just gpgkey`, its public
+key is copied into the image at build) and the dev CA of `just serve-updates` (`just tls`, trusted by `dev`
+images only). Keys are never copied between machines: each machine is a separate developer.
 
 ## Working rules
 
@@ -77,6 +84,8 @@ issues, PR descriptions, review answers. The developer commits, pushes and posts
   period (`feat: signed dm-verity root`, `chore(justfile): add srv variants for clean and shell`).
   Fixes during review: `git commit --fixup=<sha>`.
 - **PR**: same title as the issue, body from the template, `Closes #<n>` at the end. Skill `github-pr`.
+  A PR that adds or changes an ADR lists it under `## ADR à valider`, so reviewers validate the decision;
+  its status goes from `Proposed` to `Accepted` in a last commit before merge.
 - Dependencies between issues: `Depends on #<n>` on its own line.
 
 Labels and milestones: `.github/labels.yml` and `docs/development/contributing.md`.

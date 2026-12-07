@@ -10,6 +10,9 @@
 #   just shell [srv]                 shell de débogage (conteneur de build ou serveur)
 #   just vm-create [no-firstboot]    VM depuis le dernier build de mkosi.output
 #   just gpgkey [srv]                clé GPG de dev qui signe SHA256SUMS (srv : copie la clé locale)
+#   just tls [srv]                   CA de dev et certificat de serve-updates (srv : copie la CA sur le serveur)
+#   just dev-setup                   crée les clés de dev manquantes (verity, GPG, CA de dev)
+#   just serve-updates               serveur de mise à jour local : https://192.168.122.1:8443/
 # !! 'just build srv' = profil 'srv' (inexistant) : toujours donner le profil avant le lieu.
 #
 # Profils mkosi (mkosi.profiles/), séparés par ',' : une cible obligatoire, puis des options
@@ -24,7 +27,7 @@
 #   CCBD_PROFILE=cloudimg             profils par défaut de 'just build'
 #   CCBD_REMOTE=ccbd                  alias SSH du serveur de build
 #   CCBD_SSH_KEY=~/.ssh/id_ed25519    clé SSH injectée dans la VM (la .pub doit exister)
-#   CCBD_UPDATE_URL=http://192.168.122.1:8080/   serveur de mise à jour inscrit dans l'image (figé au build)
+#   CCBD_UPDATE_URL=https://192.168.122.1:8443/  serveur de mise à jour inscrit dans l'image (figé au build)
 
 set shell := ["bash", "-euo", "pipefail", "-c"]
 set dotenv-load
@@ -63,9 +66,14 @@ stamp  := `date +%F_%H-%M-%S`
 # Profils mkosi par défaut (voir l'en-tête) : une cible (cloudimg | baremetal), plus ",dev" pour le débogage
 profile := env("CCBD_PROFILE", "cloudimg")
 
-# Serveur de mise à jour inscrit dans l'image (transferts sysupdate). Défaut : la machine hôte vue
-# depuis une VM du réseau libvirt "default" (serveur local de test)
-update_url := env("CCBD_UPDATE_URL", "http://192.168.122.1:8080/")
+# Serveur de mise à jour local (just serve-updates) : la machine hôte vue depuis une VM du réseau libvirt "default"
+serve_ip   := "192.168.122.1"
+serve_port := "8443"
+# CA de dev et certificat de just serve-updates (ignorés par git)
+tls        := ".tls"
+
+# Serveur de mise à jour inscrit dans l'image (transferts sysupdate). Défaut : just serve-updates
+update_url := env("CCBD_UPDATE_URL", "https://" + serve_ip + ":" + serve_port + "/")
 
 [private]
 default:
@@ -135,6 +143,48 @@ gpgkey-srv:
     ssh {{remote}} 'mkdir -p {{rdir}}'
     rsync -a --exclude 'S.*' mkosi.gnupg/ {{remote}}:{{rdir}}/mkosi.gnupg/
 
+# CA de dev (.tls/, ignoré par git). L'image dev fait confiance à la CA, just serve-updates présente le certificat.
+# srv : copie le certificat de la CA (public) sur le serveur, pour les builds dev du serveur.
+
+# CA de dev et certificat du serveur local : where = docker (défaut, en local) ou srv (copie la CA sur le serveur)
+[group('build')]
+tls where="docker":
+    just tls-{{where}}
+
+# Clés sans phrase de passe : développement uniquement
+[private]
+tls-docker:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    test ! -e {{tls}} || { echo "CA de dev déjà présente ({{tls}}/) : rien n'est fait" >&2; exit 1; }
+    mkdir -m 700 {{tls}}
+    mkdir {{tls}}/ca
+    openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 3650 \
+        -subj "/CN=CCBDos dev CA $(whoami)@$(hostname)" \
+        -keyout {{tls}}/ca.key -out {{tls}}/ca/ccbdos-dev-ca.crt
+    openssl req -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes \
+        -subj "/CN={{serve_ip}}" -keyout {{tls}}/server.key |
+        openssl x509 -req -days 825 -CA {{tls}}/ca/ccbdos-dev-ca.crt -CAkey {{tls}}/ca.key \
+            -extfile <(printf 'subjectAltName=IP:{{serve_ip}}\nextendedKeyUsage=serverAuth\n') \
+            -out {{tls}}/server.crt
+    echo "CA de dev créée dans {{tls}}/ : construire avec le profil dev pour que l'image lui fasse confiance"
+
+[private]
+tls-srv:
+    test -f {{tls}}/ca/ccbdos-dev-ca.crt || { echo "Pas de CA de dev locale : lancer 'just tls'" >&2; exit 1; }
+    ssh {{remote}} 'mkdir -p {{rdir}}/{{tls}}/ca'
+    rsync -a {{tls}}/ca/ {{remote}}:{{rdir}}/{{tls}}/ca/
+
+# Crée les clés de dev manquantes (verity, GPG, CA de dev) ; celles qui existent sont gardées
+[group('build')]
+dev-setup:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    test -e mkosi.key   || just genkey
+    test -e mkosi.gnupg || just gpgkey
+    test -e {{tls}}     || just tls
+    echo "Clés de dev prêtes : mkosi.key, mkosi.crt, mkosi.gnupg/, {{tls}}/"
+
 # --- Serveur ---------------------------------------------------------------
 
 # Envoie le dossier de travail sur le serveur (sans .git ni fichiers ignorés par git)
@@ -149,6 +199,8 @@ build-srv profiles: sync
         || { echo "Clé de signature verity absente sur {{remote}}:{{rdir}} (mkosi.key/mkosi.crt) : lancer 'just genkey srv'" >&2; exit 1; }
     ssh {{remote}} 'test -f {{rdir}}/mkosi.gnupg/import-pubring.pgp' \
         || { echo "Clé GPG absente sur {{remote}}:{{rdir}} (mkosi.gnupg/) : lancer 'just gpgkey srv'" >&2; exit 1; }
+    [[ ",{{profiles}}," != *,dev,* ]] || ssh {{remote}} 'test -f {{rdir}}/{{tls}}/ca/ccbdos-dev-ca.crt' \
+        || { echo "Profil dev : CA de dev absente sur {{remote}}:{{rdir}} : lancer 'just tls srv'" >&2; exit 1; }
     mkdir -p logs
     ssh {{remote}} 'cd {{rdir}} && rm -rf {{out}} && mkdir {{out}} && GNUPGHOME="$PWD/mkosi.gnupg" UPDATE_URL="{{update_url}}" mkosi --profile={{profiles}} -B -f build' 2>&1 | tee "logs/{{stamp}}_build-srv.log"
 
@@ -188,6 +240,8 @@ build-docker profiles: docker-image
         || { echo "Clé de signature verity absente (mkosi.key/mkosi.crt) : lancer 'just genkey'" >&2; exit 1; }
     test -f mkosi.gnupg/import-pubring.pgp \
         || { echo "Clé GPG absente (mkosi.gnupg/) : lancer 'just gpgkey'" >&2; exit 1; }
+    [[ ",{{profiles}}," != *,dev,* ]] || test -f {{tls}}/ca/ccbdos-dev-ca.crt \
+        || { echo "Profil dev : CA de dev absente ({{tls}}/ca/) : lancer 'just tls'" >&2; exit 1; }
     mkdir -p logs
     docker run --rm -v "$PWD":/work --entrypoint rm {{image}} -rf {{out}}
     mkdir {{out}}
@@ -204,6 +258,28 @@ clean-docker: docker-image
     docker run --rm -v "$PWD":/work --entrypoint rm {{image}} -rf {{out}} mkosi.cache mkosi.tools mkosi.tools.manifest .mkosi-private
 
 # --- libvirt ---------------------------------------------------------------
+
+# Serveur de mise à jour local en HTTPS : sert mkosi.output sur https://192.168.122.1:8443/ (Ctrl-C pour arrêter)
+[group('vm')]
+serve-updates:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    test -f {{tls}}/server.crt || { echo "Certificat absent ({{tls}}/) : lancer 'just tls'" >&2; exit 1; }
+    test -f {{out}}/SHA256SUMS.gpg || { echo "Rien à servir dans {{out}} : lancer 'just build <cible>,dev'" >&2; exit 1; }
+    ip -br addr | grep -qw '{{serve_ip}}' \
+        || { echo "Adresse {{serve_ip}} absente : réseau libvirt 'default' arrêté ? (virsh {{virsh_c}} net-start default)" >&2; exit 1; }
+    echo "Serveur de mise à jour : https://{{serve_ip}}:{{serve_port}}/ (version $(cat mkosi.version)), Ctrl-C pour arrêter"
+    exec python3 - {{out}} {{tls}} {{serve_ip}} {{serve_port}} <<'EOF'
+    import functools, http.server, ssl, sys
+
+    root, tls, ip, port = sys.argv[1:]
+    handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=root)
+    server = http.server.ThreadingHTTPServer((ip, int(port)), handler)
+    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    ctx.load_cert_chain(f"{tls}/server.crt", f"{tls}/server.key")
+    server.socket = ctx.wrap_socket(server.socket, server_side=True)
+    server.serve_forever()
+    EOF
 
 # (Re)crée et démarre la VM depuis le dernier build : mode = firstboot (questions, défaut) ou no-firstboot (prérempli)
 [group('vm')]
