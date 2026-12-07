@@ -52,7 +52,10 @@ nav = [
             "adr/template.md",
             "adr/0001-documentation-tool-zensical.md",
             "adr/0002-hosting-github-pages.md",
-            "adr/0005-repart-scheme-layout.md",
+            "adr/0003-test-dependencies-in-image.md",
+            "adr/0004-dpkg-database-symlinks.md",
+            "adr/0005-uki-file-mode-boot-counting.md",
+            "adr/0006-repart-scheme-layout.md",
         ] },
     ] },
     { "R&D journal" = [

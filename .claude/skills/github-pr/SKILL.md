@@ -43,6 +43,10 @@ Template: `.github/pull_request_template.md`. In French. Shape that works:
 ## Limites connues
 - <what does not work yet, and why if known>
 
+## ADR à valider
+- [ADR-NNNN](docs/adr/NNNN-short-title.md) : <decision in one line>. À valider par la relecture ;
+  statut `Proposed` -> `Accepted` avant la fusion.
+
 Closes #<n>
 ```
 
@@ -51,6 +55,8 @@ Closes #<n>
   Limites connues.
 - Limites connues: real limits with their cause (`localectl set-locale` -> `Access denied`, policy
   shipped by the Debian `systemd` package). Remove the section if there are none.
+- ADR à valider: list every ADR the PR adds or changes with status `Proposed`, so reviewers know they
+  must validate the decision, not only the code. Remove the section if the PR has no ADR.
 - Follow the writing style of `CLAUDE.md`, then apply `style-fr`.
 
 ## 4. Before review
@@ -58,6 +64,8 @@ Closes #<n>
 - Commits follow Conventional Commits; review fixes are `fixup!` commits, squashed by the developer
   before merge if the reviewer asks.
 - Docs changed: `zensical build --clean --strict` passes (give the command, the developer runs it).
+- ADR in the PR: once reviewers approve the decision, the developer sets its status to `Accepted`, in the
+  ADR and in the table of `docs/adr/index.md`, in a last commit before merge.
 
 ## 5. After merge
 

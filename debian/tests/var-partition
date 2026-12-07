@@ -1,0 +1,10 @@
+#!/bin/sh
+set -eu
+# /var est la partition CCBDos-var, /home et /root y sont, machine-id y est enregistré
+var=$(mountpoint -d /var)
+echo "/var : $var"
+[ "$(mountpoint -x /dev/disk/by-partlabel/CCBDos-var)" = "$var" ]
+[ "$(mountpoint -d /home)" = "$var" ]
+[ "$(mountpoint -d /root)" = "$var" ]
+[ "$(readlink /etc/machine-id)" = /var/lib/dbus/machine-id ]
+grep -Eqx '[0-9a-f]{32}' /var/lib/dbus/machine-id

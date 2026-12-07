@@ -1,0 +1,16 @@
+# Shell root sur la console virtio hvc1, pour autopkgtest (repris de setup-testbed d'autopkgtest).
+# autopkgtest l'utilise directement au lieu de se connecter sur ttyS0 : le login échoue, car les
+# requêtes de terminal envoyées sur ttyS0 avalent ce qu'autopkgtest tape après le mot de passe.
+[Unit]
+Description=autopkgtest root shell on %I
+ConditionPathExists=/dev/%I
+
+[Service]
+ExecStart=/bin/sh
+StandardInput=tty-fail
+StandardOutput=tty
+StandardError=tty
+TTYPath=/dev/%I
+SendSIGHUP=yes
+# Erreurs d'entrée/sortie ignorées si la console est inutilisable
+SuccessExitStatus=0 208 SIGHUP SIGINT SIGTERM SIGPIPE
