@@ -17,7 +17,10 @@ PathRelativeTo=boot
 MatchPattern=%M_@v+@l-@d.efi \
              %M_@v+@l.efi \
              %M_@v.efi
-Mode=0444
+# 0644 et pas 0444 : sur l'ESP (FAT), un fichier sans droit d'écriture reçoit l'attribut
+# lecture seule, systemd-boot ne peut plus le renommer pour décompter les essais et
+# systemd-bless-boot ne se lance jamais (docs/adr/0003-uki-file-mode-boot-counting.md)
+Mode=0644
 TriesLeft=3
 TriesDone=0
 InstancesMax=2
