@@ -16,4 +16,11 @@
 
 - <limite>
 
+## ADR à valider
+
+<!-- ADR ajoutés ou modifiés par la PR, statut Proposed : la relecture valide la décision, puis
+     statut Accepted (ADR et docs/adr/index.md) avant la fusion. Supprimer la section s'il n'y en a pas. -->
+
+- [ADR-NNNN](docs/adr/NNNN-titre.md) : <décision en une ligne>
+
 Closes #<n>
