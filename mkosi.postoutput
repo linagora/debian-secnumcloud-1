@@ -1,0 +1,8 @@
+#!/bin/bash
+# Copyright (C) 2026 Alexandre Pujol <alexandre@pujol.io>
+# SPDX-License-Identifier: LGPL-2.1-or-later
+
+set -eu -o pipefail
+
+# SHA256SUMS et SHA256SUMS.gpg des transferts racine et UKI
+publish-sysupdate
