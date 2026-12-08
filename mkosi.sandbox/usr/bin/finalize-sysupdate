@@ -1,0 +1,65 @@
+#!/bin/bash
+# Copyright (C) 2026 Alexandre Pujol <alexandre@pujol.io>
+# SPDX-License-Identifier: LGPL-2.1-or-later
+
+# Écrit dans core un transfert sysupdate et une feature par extension
+# (mkosi.images/<nom>/ avec Format=sysext ou confext). Lancé par
+# mkosi.images/core/mkosi.finalize. @UPDATE_URL@ est remplacé ensuite par
+# finalize-update-source (mkosi.finalize de l'image disque).
+#
+# Les versions arrivent dans /var/lib/{extensions,confexts}.d/ (InstancesMax=2),
+# que systemd-sysext/confext ne lisent pas. CurrentSymlink= fait pointer
+# /var/lib/{extensions,confexts}/<nom>.raw sur la plus récente : une seule
+# version est fusionnée. Ce nom de lien demande extension-release.<nom> dans
+# l'image, voir finalize-extension-release.
+#
+# Une confext <nom>-config appartient au bundle de la sysext <nom> : les deux
+# transferts portent Features=<nom>, activés et mis à jour ensemble.
+
+set -eu -o pipefail
+
+main() {
+    local conf name format merge_dir feature dir
+
+    dir="$BUILDROOT/usr/lib/sysupdate.d"
+    mkdir -p "$dir"
+
+    for conf in "$SRCDIR"/mkosi.images/*/mkosi.conf; do
+        name="$(basename "$(dirname "$conf")")"
+        format="$(sed -n 's/^Format=//p' "$conf")"
+
+        case "$format" in
+        sysext) merge_dir="/var/lib/extensions" ;;
+        confext) merge_dir="/var/lib/confexts" ;;
+        *) continue ;;
+        esac
+
+        feature="${name%-config}"
+        cat >"$dir/$feature.feature" <<EOT
+[Feature]
+Description=Bundle $feature
+EOT
+
+        cat >"$dir/30-$name.transfer" <<EOT
+[Transfer]
+Features=$feature
+ProtectVersion=%A
+Verify=yes
+
+[Source]
+Type=url-file
+Path=@UPDATE_URL@$name/
+MatchPattern=${name}_@v.raw.zst
+
+[Target]
+Type=regular-file
+Path=$merge_dir.d/
+MatchPattern=${name}_@v.raw
+Mode=0644
+InstancesMax=2
+CurrentSymlink=$merge_dir/$name.raw
+EOT
+    done
+}
+
+main "$@"

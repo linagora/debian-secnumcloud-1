@@ -123,6 +123,7 @@ A module excluded by `clean.conf` stays in the image when a kept module depends 
 |---|---|---|
 | `core` | `mkosi.images/core/` | base system shared by the disk image and the extensions (directory tree) |
 | main | `mkosi.conf` | bootable disk image: kernel, systemd-boot, signed UKI |
+| `devel` | `mkosi.images/devel/` | developer bundle, a system extension (see [Extensions](../administration/extensions.md)) |
 
 The `core` image is built with `WithRecommends=no`: a dependency that a package only *recommends* must be listed explicitly (e.g. the `libtss2-*` libraries used by systemd for the TPM2, in `04-tpm2.conf`).
 
