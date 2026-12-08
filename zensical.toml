@@ -26,6 +26,7 @@ nav = [
     ] },
     { "Installation" = [
         "installation/index.md",
+        "installation/partition-schemes.md",
     ] },
     { "Administration" = [
         "administration/index.md",
