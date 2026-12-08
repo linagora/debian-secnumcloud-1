@@ -315,9 +315,18 @@ vm-create mode="firstboot":
     if [[ "{{mode}}" == no-firstboot ]]; then
         creds+=("system.hostname={{fb_hostname}}" "firstboot.locale={{fb_locale}}"
                 "firstboot.keymap={{fb_keymap}}" "firstboot.timezone={{fb_timezone}}")
+        # desktop : systemd-homed-firstboot demande un compte à l'écran et bloque console et SSH.
+        # Drop-in passé en credential (base64, plusieurs lignes) : l'assistant ne fait rien
+        dropin=$(printf '[Service]\nExecStart=\nExecStart=true\n' | base64 -w0)
+        creds+=("binary:systemd.unit-dropin.systemd-homed-firstboot.service=$dropin")
     fi
     sysinfo="type=smbios"
-    for i in "${!creds[@]}"; do sysinfo+=",oemStrings.entry$i=io.systemd.credential:${creds[$i]}"; done
+    # Préfixe "binary:" : valeur en base64, transmise par io.systemd.credential.binary:
+    for i in "${!creds[@]}"; do
+        c=${creds[$i]}
+        if [[ $c == binary:* ]]; then sysinfo+=",oemStrings.entry$i=io.systemd.credential.binary:${c#binary:}"
+        else sysinfo+=",oemStrings.entry$i=io.systemd.credential:$c"; fi
+    done
     virt-install {{virsh_c}} \
         --import \
         --name {{vm_name}} \
