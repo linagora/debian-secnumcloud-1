@@ -1,6 +1,6 @@
 # ADR-0002: Documentation hosting: GitHub Pages
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-11-05
 - **Deciders**: TBD
 - **Related issue**: #1

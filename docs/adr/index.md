@@ -17,9 +17,10 @@ An ADR is never deleted: if it is replaced, its status becomes **Superseded by A
 
 | No. | Title | Status |
 |---|---|---|
-| [0001](0001-documentation-tool-zensical.md) | Documentation tool: Zensical | Proposed |
-| [0002](0002-hosting-github-pages.md) | Documentation hosting: GitHub Pages | Proposed |
-| [0003](0003-test-dependencies-in-image.md) | Test dependencies built into a test image | Proposed |
-| [0004](0004-dpkg-database-symlinks.md) | dpkg database reached through symlinks in /var/lib/dpkg | Proposed |
-| [0005](0005-uki-file-mode-boot-counting.md) | UKI file mode on the ESP: 0644, for boot counting | Proposed |
-| [0006](0006-factory-reset-initrd-only-boot.md) | Factory reset boot stays in the initrd, then reboots | Proposed |
+| [0001](0001-documentation-tool-zensical.md) | Documentation tool: Zensical | Accepted |
+| [0002](0002-hosting-github-pages.md) | Documentation hosting: GitHub Pages | Accepted |
+| [0003](0003-test-dependencies-in-image.md) | Test dependencies built into a test image | Accepted |
+| [0004](0004-dpkg-database-symlinks.md) | dpkg database reached through symlinks in /var/lib/dpkg | Accepted |
+| [0005](0005-uki-file-mode-boot-counting.md) | UKI file mode on the ESP: 0644, for boot counting | Accepted |
+| [0006](0006-repart-scheme-layout.md) | Layout of the partitioning schemes for the installer | Accepted |
+| [0007](0007-factory-reset-initrd-only-boot.md) | Factory reset boot stays in the initrd, then reboots | Proposed |

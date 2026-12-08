@@ -26,6 +26,7 @@ nav = [
     ] },
     { "Installation" = [
         "installation/index.md",
+        "installation/partition-schemes.md",
     ] },
     { "Administration" = [
         "administration/index.md",
@@ -55,7 +56,8 @@ nav = [
             "adr/0003-test-dependencies-in-image.md",
             "adr/0004-dpkg-database-symlinks.md",
             "adr/0005-uki-file-mode-boot-counting.md",
-            "adr/0006-factory-reset-initrd-only-boot.md",
+            "adr/0006-repart-scheme-layout.md",
+            "adr/0007-factory-reset-initrd-only-boot.md",
         ] },
     ] },
     { "R&D journal" = [
