@@ -16,6 +16,7 @@ Documentation site: <https://linagora.github.io/debian-secnumcloud-1/>, built fr
 | `mkosi.images/core/mkosi.profiles/`, `mkosi.profiles/` | mkosi profiles (`cloudimg`, `baremetal`, `desktop`, `dev`, `test`) |
 | `mkosi.repart/` | partitions of the built image (ESP, root, verity) |
 | `mkosi.images/core/mkosi.extra/usr/lib/repart.d/` | partitions created at first boot (empty second root slot, `/var`) |
+| `mkosi.images/core/mkosi.extra/usr/lib/repart.sysinstall.d/`, `.../ccbdos/repart/` | installer schemes: `standard`, `home-separe` (copies of `repart.d/`, keep identical) |
 | `mkosi.images/core/mkosi.extra/usr/lib/sysupdate.d/` | A/B update transfers (root, verity, signature, UKI); `@UPDATE_URL@` replaced at build |
 | `mkosi.initrd.conf/` | initrd configuration |
 | `mkosi.finalize`, `mkosi.sandbox/usr/bin/` | build-time scripts run on the final tree (`/etc` redirections, update server URL and public key) |

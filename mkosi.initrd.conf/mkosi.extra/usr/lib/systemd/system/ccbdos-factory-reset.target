@@ -1,0 +1,18 @@
+# Cible de l'initrd pour l'entrée factory-reset (rd.systemd.unit=, mkosi.uki-profiles/90-factory-reset.conf)
+# Remplace initrd.target pour ce démarrage : racine montée, /var supprimée et recréée par systemd-repart
+# (systemd.factory_reset=1), puis redémarrage. Ce démarrage ne monte jamais /var : sinon, au moment où
+# repart supprime la partition, systemd annule le fsck et le montage de l'ancienne /var (BindsTo= sur le
+# périphérique) et le démarrage finit en mode urgence.
+# Le démarrage suivant prend l'entrée normale : /var neuve, premier démarrage.
+[Unit]
+Description=Factory Reset of /var, then Reboot
+AssertPathExists=/etc/initrd-release
+DefaultDependencies=no
+AllowIsolate=yes
+# initrd-root-fs.target tire sysroot.mount et systemd-repart.service
+Wants=basic.target initrd-root-device.target initrd-root-fs.target factory-reset-now.target
+Requires=systemd-repart.service ccbdos-factory-reset-reboot.service
+After=basic.target initrd-root-fs.target systemd-repart.service
+# Échec de repart : shell d'urgence plutôt qu'un redémarrage en boucle
+OnFailure=emergency.target
+OnFailureJobMode=replace-irreversibly

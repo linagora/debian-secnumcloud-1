@@ -1,0 +1,10 @@
+# Redémarre une fois /var recréée et la remise à zéro marquée terminée (ccbdos-factory-reset.target)
+# Sur le modèle de systemd-factory-reset-reboot.service : pas de commande, SuccessAction= suffit
+[Unit]
+Description=Reboot after Factory Reset
+DefaultDependencies=no
+Requires=systemd-repart.service
+After=systemd-repart.service systemd-factory-reset-complete.service
+Conflicts=shutdown.target
+Before=shutdown.target
+SuccessAction=reboot
