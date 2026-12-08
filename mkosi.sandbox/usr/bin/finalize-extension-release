@@ -1,0 +1,41 @@
+#!/bin/bash
+# Copyright (C) 2026 Alexandre Pujol <alexandre@pujol.io>
+# SPDX-License-Identifier: LGPL-2.1-or-later
+
+# Prépare le fichier extension-release d'une extension. Lancé par extension.conf
+# (FinalizeScripts=) : mkosi l'écrit avant les scripts finalize et le garde tel quel.
+#
+# mkosi le nomme d'après la sortie : extension-release.<nom>_<version>. sysupdate
+# fusionne l'extension par le lien <nom>.raw (CurrentSymlink=, voir finalize-sysupdate),
+# et systemd-sysext compare le fichier au nom de l'image qu'il trouve, le lien : il
+# faut aussi extension-release.<nom>.
+#
+# Une extension qui démarre des unités le fait par un drop-in Upholds= sur une cible
+# (multi-user.target.d/10-<nom>-sysext.conf) : les liens .wants d'une extension ne
+# sont pas lus, elle est fusionnée après la construction de la transaction de
+# démarrage. Upholds= ne marche qu'une fois PID 1 rechargé avec les unités de
+# l'extension : EXTENSION_RELOAD_MANAGER=1 dans extension-release (systemd-sysext(8)).
+
+set -eu -o pipefail
+
+main() {
+    local release dropins stable
+    shopt -s nullglob
+
+    release=("$BUILDROOT"/{usr/lib,etc}/extension-release.d/extension-release.*_"$IMAGE_VERSION")
+    if [[ ${#release[@]} -ne 1 ]]; then
+        echo "finalize-extension-release : un seul extension-release.<nom>_$IMAGE_VERSION attendu, ${#release[@]} trouvé(s)" >&2
+        exit 1
+    fi
+    stable="${release[0]%_"$IMAGE_VERSION"}"
+
+    dropins=("$BUILDROOT"/{usr/lib,etc}/systemd/system/*.target.d/*.conf)
+    if [[ ${#dropins[@]} -ne 0 ]] && grep -q '^Upholds=' "${dropins[@]}" &&
+        ! grep -q '^EXTENSION_RELOAD_MANAGER=' "${release[0]}"; then
+        echo "EXTENSION_RELOAD_MANAGER=1" >>"${release[0]}"
+        echo "finalize-extension-release : ${release[0]#"$BUILDROOT"} : EXTENSION_RELOAD_MANAGER=1"
+    fi
+    cp "${release[0]}" "$stable"
+}
+
+main "$@"

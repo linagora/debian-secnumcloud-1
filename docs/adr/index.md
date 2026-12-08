@@ -24,3 +24,5 @@ An ADR is never deleted: if it is replaced, its status becomes **Superseded by A
 | [0005](0005-uki-file-mode-boot-counting.md) | UKI file mode on the ESP: 0644, for boot counting | Accepted |
 | [0006](0006-repart-scheme-layout.md) | Layout of the partitioning schemes for the installer | Accepted |
 | [0007](0007-factory-reset-initrd-only-boot.md) | Factory reset boot stays in the initrd, then reboots | Proposed |
+| [0009](0009-bundles-sysext-sysupdate-features.md) | Bundles as system extensions downloaded through sysupdate features | Proposed |
+| [0010](0010-systemd-from-debian.md) | systemd from Debian, without the systemd OBS repository | Proposed |
