@@ -14,9 +14,11 @@ Day-to-day tasks (build, VM testing) are driven by a [`Justfile`](https://just.s
 ├── mkosi.conf                  # Image definition: distribution, packages, boot, output
 ├── mkosi.postinst.chroot       # Script run inside the image after package installation (services, locales)
 ├── mkosi.bump                  # Generates the image version (YY.MMDD.HHMMSS)
-├── mkosi.extra/                # Files copied as-is into the image root filesystem
-│   └── etc/systemd/network/
-│       └── 80-ethernet.network #   DHCP on every Ethernet interface
+├── mkosi.networkd/             # systemd-networkd tree, added by the cloudimg and baremetal profiles
+│   ├── etc/systemd/network/
+│   │   └── 80-ethernet.network #   DHCP on every Ethernet interface
+│   └── usr/lib/systemd/system-preset/
+│       └── 10-networkd.preset  #   enables systemd-networkd
 ├── env/
 │   └── Dockerfile              # Build environment: Debian trixie + mkosi v27
 ├── Justfile                    # Build, fetch and VM recipes
@@ -51,7 +53,7 @@ A few choices in `[Content]` are worth knowing:
 
 ### `mkosi.postinst.chroot`
 
-Shell script executed inside the image once packages are installed. It enables the services started at boot (`systemd-networkd`, `systemd-resolved`, `ssh`) and generates the `fr_FR.UTF-8` and `en_US.UTF-8` locales, which `systemd-firstboot` offers in addition to `C.UTF-8`.
+Shell script executed inside the image once packages are installed. It enables the services started at boot (`systemd-resolved`, `ssh`; the network daemon depends on the target, see [Build](build.md#network)) and generates the `fr_FR.UTF-8` and `en_US.UTF-8` locales, which `systemd-firstboot` offers in addition to `C.UTF-8`.
 
 ### `mkosi.bump`
 

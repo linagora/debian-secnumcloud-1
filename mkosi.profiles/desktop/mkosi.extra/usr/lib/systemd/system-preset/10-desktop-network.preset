@@ -1,0 +1,8 @@
+# Cible desktop : NetworkManager gère le réseau (wifi, VPN, réglages GNOME), pas systemd-networkd.
+# systemd-networkd est dans le paquet systemd et 90-systemd.preset de Debian l'active :
+# ce preset, lu avant (premier qui correspond gagne), le désactive avec ses sockets et wait-online.
+disable systemd-networkd*
+disable systemd-network-generator.service
+enable NetworkManager.service
+enable NetworkManager-dispatcher.service
+enable NetworkManager-wait-online.service
