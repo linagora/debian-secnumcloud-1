@@ -25,4 +25,6 @@ An ADR is never deleted: if it is replaced, its status becomes **Superseded by A
 | [0006](0006-repart-scheme-layout.md) | Layout of the partitioning schemes for the installer | Accepted |
 | [0007](0007-factory-reset-initrd-only-boot.md) | Factory reset boot stays in the initrd, then reboots | Proposed |
 | [0008](0008-encryption-scope.md) | Encryption scope: /var, /home and homed homes | Proposed |
-| [0009](0009-tpm2-pcr-policy.md) | TPM2 policy for /var and /home: PCR 7 and signed PCR 11 | Proposed |
+| [0009](0009-bundles-sysext-sysupdate-features.md) | Bundles as system extensions downloaded through sysupdate features | Proposed |
+| [0010](0010-systemd-from-debian.md) | systemd from Debian, without the systemd OBS repository | Proposed |
+| [0011](0011-tpm2-pcr-policy.md) | TPM2 policy for /var and /home: PCR 7 and signed PCR 11 | Proposed |

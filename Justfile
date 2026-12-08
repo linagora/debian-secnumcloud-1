@@ -61,7 +61,10 @@ rdir   := "ccbdos"                      # dossier de travail dans le home du ser
 
 # Docker
 image  := "ccbdos-build"
-docker := "docker run --rm --privileged -v \"$PWD\":/work"
+# /var/tmp (dossier de travail de mkosi) sur un volume anonyme, hors de l'overlay du conteneur : les
+# extensions (Overlay=yes) y montent un overlayfs, refusé par le noyau sur un autre overlayfs (EINVAL).
+# Volume supprimé avec le conteneur (--rm).
+docker := "docker run --rm --privileged -v \"$PWD\":/work -v /var/tmp"
 
 out    := "mkosi.output"
 stamp  := `date +%F_%H-%M-%S`
@@ -215,7 +218,9 @@ fetch:
     v=$(ssh {{remote}} 'cat {{rdir}}/mkosi.version')
     echo "Version : $v"
     mkdir -p {{out}}
-    rsync -a --info=progress2 --include="*_${v}_*" --include='SHA256SUMS*' --exclude='*' \
+    # Image disque (<image>_<v>_<arch>.*) et extensions (<nom>/<nom>_<v>.raw.zst), sans l'arbre core/
+    rsync -a --info=progress2 --prune-empty-dirs --exclude='/core/' \
+        --include="*_${v}[._]*" --include='SHA256SUMS*' --include='*/' --exclude='*' \
         "{{remote}}:{{rdir}}/{{out}}/" {{out}}/
     echo "$v" > mkosi.version
     ls -lsh {{out}}/
