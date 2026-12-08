@@ -1,4 +1,4 @@
-# ADR-0003: UKI file mode on the ESP: 0644, for boot counting
+# ADR-0005: UKI file mode on the ESP: 0644, for boot counting
 
 - **Status**: Accepted
 - **Date**: 2026-12-07
