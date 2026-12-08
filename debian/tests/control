@@ -1,4 +1,21 @@
 # Depends vide : la racine est en lecture seule, les dépendances sont dans mkosi.profiles/test
-Tests: boot, verity-root, readonly-etc, var-partition, dpkg-db, secure-boot, tpm2
+Tests: boot, verity-root, readonly-etc, var-partition, dpkg-db, secure-boot, tpm2, desktop-session, uki-emergency
 Depends:
 Restrictions: needs-root, isolation-machine
+
+Tests: repart-schemes, sysext-signed, sysext-unsigned
+Depends:
+Restrictions: needs-root, isolation-machine, allow-stderr
+
+Tests: persistence, homed-account
+Depends:
+Restrictions: needs-root, isolation-machine, allow-stderr, needs-reboot
+
+# breaks-testbed : ces tests changent la version ou effacent /var, la VM repart à neuf ensuite
+Tests: ab-update
+Depends:
+Restrictions: needs-root, isolation-machine, allow-stderr, needs-reboot, breaks-testbed, skippable
+
+Tests: factory-reset
+Depends:
+Restrictions: needs-root, isolation-machine, allow-stderr, needs-reboot, breaks-testbed

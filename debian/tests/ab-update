@@ -1,0 +1,39 @@
+#!/bin/sh
+set -eu
+# Mise à jour A/B de N à N+1, puis retour sur N
+. "$(dirname "$0")/lib.sh"
+state=$AUTOPKGTEST_ARTIFACTS
+
+case "${AUTOPKGTEST_REBOOT_MARK:-}" in
+"")
+    share next 2>/dev/null || { echo "pas de version N+1 : voir just test-keep"; exit 77; }
+    old=$(image_version)
+    new=$(sed -n 's/.*CCBDos-test_\([0-9.]*\)_x86-64\.efi$/\1/p' /run/ccbd/next/SHA256SUMS)
+    echo "N : $old, N+1 : $new"
+    echo "$old" >"$state/old"
+    echo "$new" >"$state/new"
+
+    # Mêmes transferts que l'image, avec les fichiers du partage pour source. La signature
+    # de SHA256SUMS reste vérifiée. Les sorties du profil test s'appellent CCBDos-test_*
+    mkdir -p /run/sysupdate.d
+    for f in /usr/lib/sysupdate.d/[12]*.transfer; do
+        sed -e 's|^Path=https://.*|Path=file:///run/ccbd/next/|' \
+            -e 's|^MatchPattern=%M_@v_%a|MatchPattern=%M-test_@v_%a|' "$f" >"/run/sysupdate.d/${f##*/}"
+    done
+    /usr/lib/systemd/systemd-sysupdate update "$new"
+    /tmp/autopkgtest-reboot updated
+    ;;
+updated)
+    [ "$(image_version)" = "$(cat "$state/new")" ]
+    entry=$(boot_entry "$(cat "$state/old")")
+    echo "retour demandé sur : $entry"
+    bootctl list --no-pager
+    bootctl set-oneshot "$entry"
+    /tmp/autopkgtest-reboot rollback
+    ;;
+rollback)
+    echo "version démarrée : $(image_version)"
+    bootctl status --no-pager
+    [ "$(image_version)" = "$(cat "$state/old")" ]
+    ;;
+esac

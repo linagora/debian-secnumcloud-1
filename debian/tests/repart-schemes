@@ -1,0 +1,23 @@
+#!/bin/sh
+set -eu
+# Les schémas standard et home-separe donnent les partitions attendues sur un disque vide
+
+# $1 : dossier des définitions, $2 : types de partitions attendus
+check() {
+    rm -f /var/tmp/disk.raw
+    systemd-repart --dry-run=yes --empty=create --size=16G --definitions="$1" --json=short /var/tmp/disk.raw |
+        python3 -c '
+import json, sys
+found = sorted(p["type"] for p in json.load(sys.stdin))
+expected = sorted(sys.argv[1].split())
+print("attendu :", expected)
+print("obtenu  :", found)
+sys.exit(found != expected)
+' "$2"
+    rm -f /var/tmp/disk.raw
+}
+
+# Deux emplacements racine (A et B), chacun avec verity et signature
+slot="root-x86-64 root-x86-64-verity root-x86-64-verity-sig"
+check /usr/lib/repart.sysinstall.d "esp $slot $slot var"
+check /usr/lib/ccbdos/repart/home-separe "esp $slot $slot var home"
