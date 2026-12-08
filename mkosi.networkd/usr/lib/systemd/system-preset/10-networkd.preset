@@ -1,0 +1,4 @@
+# Cibles cloudimg et baremetal : systemd-networkd gère le réseau (80-ethernet.network).
+# Activation explicite, sans dépendre de 90-systemd.preset de Debian.
+enable systemd-networkd.service
+enable systemd-networkd-wait-online.service
