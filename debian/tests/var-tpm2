@@ -1,0 +1,19 @@
+#!/bin/sh
+set -eu
+# /var : LUKS2 ouvert dans l'initrd par la crypttab, slot TPM2 lié au PCR 7 et au PCR 11 signé (ADR-0009)
+dev=/dev/disk/by-partlabel/CCBDos-var
+
+systemd-cryptenroll "$dev"
+# systemd-cryptsetup@var.service n'existe que dans l'initrd : on vérifie le volume ouvert
+statut=$(cryptsetup status var)
+echo "$statut"
+echo "$statut" | grep -q "type: *LUKS2"
+[ "$(echo "$statut" | awk '$1 == "device:" {print $2}')" = "$(readlink -f "$dev")" ]
+
+pcrs=$(cryptsetup luksDump --dump-json-metadata "$dev" | python3 -c '
+import json, sys
+t = [t for t in json.load(sys.stdin)["tokens"].values() if t["type"] == "systemd-tpm2"]
+assert len(t) == 1, t
+print(t[0]["tpm2-pcrs"], t[0].get("tpm2_pubkey_pcrs"))')
+echo "PCR liés, PCR signés : $pcrs"
+[ "$pcrs" = "[7] [11]" ]

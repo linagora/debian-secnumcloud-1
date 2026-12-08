@@ -1,0 +1,23 @@
+#!/bin/sh
+set -eu
+# Une clé de recouvrement s'ajoute à /var (déverrouillage par le TPM2) et ouvre le volume
+dev=/dev/disk/by-partlabel/CCBDos-var
+
+if ! sortie=$(systemd-cryptenroll --unlock-tpm2-device=auto --recovery-key "$dev" 2>&1); then
+    echo "$sortie"; echo "ajout de la clé de recouvrement impossible"; exit 1
+fi
+cle=$(echo "$sortie" | grep -oE '([cbdefghijklnrtuv]{8}-){7}[cbdefghijklnrtuv]{8}')
+systemd-cryptenroll "$dev"
+slot=$(systemd-cryptenroll "$dev" | awk '$2 == "recovery" {print $1}')
+echo "slot de recouvrement : $slot"
+[ -n "$slot" ]
+
+# Sans le token TPM2 (plugin externe) ni les autres slots, sinon le TPM2 ouvre le volume quelle que soit la clé
+essai() {
+    printf %s "$1" | cryptsetup open --test-passphrase --disable-external-tokens --key-slot="$slot" --key-file=- "$dev" 2>&1
+}
+essai "$cle"
+echo "clé de recouvrement acceptée"
+if essai mauvaise-cle; then
+    echo "mauvaise clé acceptée"; exit 1
+fi
