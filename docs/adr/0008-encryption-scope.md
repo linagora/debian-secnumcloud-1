@@ -1,4 +1,4 @@
-# ADR-0007: Encryption scope: /var, /home and homed homes
+# ADR-0008: Encryption scope: /var, /home and homed homes
 
 - **Status**: Proposed
 - **Date**: 2026-12-08
