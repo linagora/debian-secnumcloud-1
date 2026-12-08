@@ -24,3 +24,4 @@ An ADR is never deleted: if it is replaced, its status becomes **Superseded by A
 | [0005](0005-uki-file-mode-boot-counting.md) | UKI file mode on the ESP: 0644, for boot counting | Accepted |
 | [0006](0006-repart-scheme-layout.md) | Layout of the partitioning schemes for the installer | Accepted |
 | [0007](0007-factory-reset-initrd-only-boot.md) | Factory reset boot stays in the initrd, then reboots | Proposed |
+| [0008](0008-encryption-scope.md) | Encryption scope: /var, /home and homed homes | Proposed |

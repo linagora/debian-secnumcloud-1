@@ -66,9 +66,9 @@ The boundary is the signature: what the firmware, `systemd-boot` and systemd acc
 |---|---|---|---|
 | 1 | Secure Boot, signed `systemd-boot` and UKI | Physical attacker booting modified code | Done in VM (PRI-01); key enrollment on hardware not covered |
 | 2, 3 | Signed dm-verity root, read-only `/etc` | Physical attacker modifying the disk, local attacker persisting in the system | Done |
-| 4 | `/var` partition, created at first boot | Separates state from the image | Partial: `/var` is not encrypted, and nothing prevents running code from it (SEC-03) |
+| 4 | `/var` partition, created at first boot | Separates state from the image | Partial: `/var` is not encrypted yet (KEY-01), and nothing prevents running code from it (SEC-03) |
 | 5 | Per-machine identity | Two workstations never share keys or identifiers | Done |
-| 6 | LUKS2 with TPM2 and recovery key | Thief reading the disk | Planned (KEY-01) |
+| 6 | LUKS2 with TPM2 and recovery key, see [Data at rest](#data-at-rest) | Thief reading the disk | Decided ([ADR-0008](../adr/0008-encryption-scope.md)), not implemented (KEY-01) |
 | 7 | systemd-homed, FIDO2 | Thief reading the home directory; stolen password | Planned (AUT-01, FID-02) |
 | 8 | Signed extensions, IPE | Local attacker running or installing code | Planned (EXT-01, SEC-03) |
 
@@ -92,6 +92,22 @@ TODO
 | `var` | Rest of the disk (at least 1 GB) | Machine state: `/var`, `/home`, `/root`, mutable `/etc` entries | Writable, not encrypted |
 
 The first four partitions are produced by the build (`mkosi.repart/`). `systemd-repart` creates `var` on the target disk at first boot (`usr/lib/repart.d/40-var.conf`). The root size is fixed to leave room for a second root slot (A/B updates).
+
+### Data at rest
+
+[ADR-0007](../adr/0008-encryption-scope.md) sets what is encrypted. Everything specific to the workstation is encrypted. The public image stays in clear, protected by Secure Boot and dm-verity.
+
+| Volume | Encrypted | Unlocked by |
+|---|---|---|
+| ESP | No | Read by the firmware; the UKI it holds is signed |
+| Root A and B, verity, signature | No: public image, no secret | Checked by dm-verity |
+| `/var` | LUKS2 | TPM2 in the initrd, without input; recovery key as fallback |
+| `/home` (`home-separe` scheme) | LUKS2 | Same as `/var` |
+| Home of each account | LUKS2 image managed by `systemd-homed` | User credentials at login (password, then YubiKey) |
+
+The root is not encrypted, unlike the wording of section 3.3 of the specification: its content is public, and `systemd-sysupdate` cannot write to an encrypted slot. The TPM2 PCR policy and the recovery key are set by #41.
+
+A thief who boots the workstation reaches GDM with `/var` unlocked by the TPM2. The homes stay closed until the user logs in.
 
 ### Read-only `/etc`
 
@@ -126,7 +142,7 @@ The dpkg database is on the verified root, in `/usr/lib/sysimage/dpkg`. `/var/li
 
 ## Known gaps
 
-- **No disk encryption.** `/var`, with `/home`, the SSH host key and the writable `/etc` entries, can be read or changed offline. Covered by KEY-01.
+- **No disk encryption.** `/var`, with `/home`, the SSH host key and the writable `/etc` entries, can be read or changed offline. The scope is decided ([Data at rest](#data-at-rest)), the implementation is KEY-01.
 - **TPM 2.0 not used yet.** It is present and usable (`systemd-analyze has-tpm2`), but nothing is sealed to it.
 - **Development keys only.** Each developer generates their own key (`just genkey`); there is no production key nor key management process (see [Key management](../administration/keys.md)).
 - **No IPE policy.** Any code reachable from `/var` or `/tmp` can run. Covered by SEC-03.

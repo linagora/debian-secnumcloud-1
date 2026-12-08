@@ -1,4 +1,4 @@
-# ADR-0005: Installer partition scheme layout
+# ADR-0006: Installer partition scheme layout
 
 - **Status**: Accepted
 - **Date**: 2026-12-07
