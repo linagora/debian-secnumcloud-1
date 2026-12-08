@@ -1,0 +1,6 @@
+# Volumes ouverts dans l'initrd (systemd-cryptsetup-generator)
+# /var : LUKS2 créé par systemd-repart au premier démarrage (40-var.conf), ouvert par le TPM2 sans saisie.
+# Si le TPM2 refuse (PCR 7 ou PCR 11 différents), la clé de recouvrement est demandée sur la console.
+# Nom de partition en dur : ImageId=CCBDos (mkosi.conf) et Label=%M-var (40-var.conf).
+# x-initrd.attach : le volume reste ouvert après le passage à la racine.
+var /dev/disk/by-partlabel/CCBDos-var - tpm2-device=auto,x-initrd.attach
