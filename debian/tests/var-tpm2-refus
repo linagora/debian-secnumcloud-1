@@ -1,0 +1,19 @@
+#!/bin/sh
+set -eu
+# Le TPM2 ne libère plus la clé de /var si le PCR donné en argument change (ADR-0009)
+pcr=$1
+dev=/dev/disk/by-partlabel/CCBDos-var
+
+# Témoin : le TPM2 déverrouille avant la modification, sinon le refus ne prouve rien
+if ! sortie=$(systemd-cryptenroll --unlock-tpm2-device=auto --recovery-key "$dev" 2>&1); then
+    echo "$sortie"; echo "témoin : le TPM2 ne déverrouille pas déjà"; exit 1
+fi
+
+tpm2_pcrextend "$pcr:sha256=$(printf '%064d' 0)" 2>&1
+echo "PCR $pcr étendu"
+if refus=$(systemd-cryptenroll --unlock-tpm2-device=auto --recovery-key "$dev" 2>&1); then
+    echo "le TPM2 déverrouille encore avec le PCR $pcr modifié"; exit 1
+fi
+# Le message dit si l'échec vient bien de la politique TPM2
+echo "$refus"
+echo "refus du TPM2 : OK"

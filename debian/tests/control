@@ -1,4 +1,13 @@
 # Depends vide : la racine est en lecture seule, les dépendances sont dans mkosi.profiles/test
-Tests: boot, verity-root, readonly-etc, var-partition, dpkg-db, secure-boot, tpm2
+Tests: boot, verity-root, readonly-etc, var-partition, dpkg-db, secure-boot, tpm2, var-tpm2, var-tpm2-reboot, var-recovery-key
 Depends:
 Restrictions: needs-root, isolation-machine
+
+# Étend un PCR jusqu'au redémarrage : VM neuve après chaque test
+Test-Command: debian/tests/var-tpm2-refus 7
+Depends:
+Restrictions: needs-root, isolation-machine, breaks-testbed
+
+Test-Command: debian/tests/var-tpm2-refus 11
+Depends:
+Restrictions: needs-root, isolation-machine, breaks-testbed
