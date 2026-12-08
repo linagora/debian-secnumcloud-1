@@ -68,7 +68,7 @@ The boundary is the signature: what the firmware, `systemd-boot` and systemd acc
 | 2, 3 | Signed dm-verity root, read-only `/etc` | Physical attacker modifying the disk, local attacker persisting in the system | Done |
 | 4 | `/var` partition, created at first boot | Separates state from the image | Partial: `/var` is not encrypted yet (KEY-01), and nothing prevents running code from it (SEC-03) |
 | 5 | Per-machine identity | Two workstations never share keys or identifiers | Done |
-| 6 | LUKS2 with TPM2 and recovery key, see [Data at rest](#data-at-rest) | Thief reading the disk | Decided ([ADR-0007](../adr/0007-encryption-scope.md)), not implemented (KEY-01) |
+| 6 | LUKS2 with TPM2 and recovery key, see [Data at rest](#data-at-rest) | Thief reading the disk | Decided ([ADR-0008](../adr/0008-encryption-scope.md)), not implemented (KEY-01) |
 | 7 | systemd-homed, FIDO2 | Thief reading the home directory; stolen password | Planned (AUT-01, FID-02) |
 | 8 | Signed extensions, IPE | Local attacker running or installing code | Planned (EXT-01, SEC-03) |
 
@@ -90,7 +90,7 @@ The first four partitions are produced by the build (`mkosi.repart/`). `systemd-
 
 ### Data at rest
 
-[ADR-0007](../adr/0007-encryption-scope.md) sets what is encrypted. Everything specific to the workstation is encrypted. The public image stays in clear, protected by Secure Boot and dm-verity.
+[ADR-0007](../adr/0008-encryption-scope.md) sets what is encrypted. Everything specific to the workstation is encrypted. The public image stays in clear, protected by Secure Boot and dm-verity.
 
 | Volume | Encrypted | Unlocked by |
 |---|---|---|
