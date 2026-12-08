@@ -9,3 +9,8 @@ locale-gen
 
 # Certificats reconnus : ajoute la CA de dev du profil dev (/usr/local/share/ca-certificates)
 update-ca-certificates
+
+# Extensions fusionnées au démarrage seulement : systemd-sysupdate ne fait que
+# télécharger. Sans ce masque, il les fusionne dès la fin du téléchargement,
+# sous les programmes en cours d'exécution.
+systemctl mask systemd-sysupdate-notify-sysext.socket

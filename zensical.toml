@@ -59,6 +59,8 @@ nav = [
             "adr/0006-repart-scheme-layout.md",
             "adr/0007-factory-reset-initrd-only-boot.md",
             "adr/0008-encryption-scope.md",
+            "adr/0009-bundles-sysext-sysupdate-features.md",
+            "adr/0010-systemd-from-debian.md",
         ] },
     ] },
     { "R&D journal" = [
