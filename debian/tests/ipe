@@ -1,0 +1,15 @@
+#!/bin/sh
+set -eu
+# Politique IPE chargée au démarrage, pour la racine démarrée ; en enforce, un binaire
+# hors de /usr est refusé et /usr s'exécute
+ipe=/sys/kernel/security/ipe
+test "$(cat $ipe/policies/ccbdos/active)" = 1
+roothash=$(tr ' ' '\n' </proc/cmdline | sed -n 's/^roothash=//p')
+grep -q "dmverity_roothash=sha256:$roothash" $ipe/policies/ccbdos/policy
+
+cp /usr/bin/true /var/tmp/ipe-true
+mode=$(cat $ipe/enforce)
+trap 'echo "$mode" >$ipe/enforce; rm -f /var/tmp/ipe-true' EXIT
+echo 1 >$ipe/enforce
+if /var/tmp/ipe-true 2>/dev/null; then echo "/var/tmp/ipe-true s'exécute en enforce"; exit 1; fi
+/usr/bin/true
