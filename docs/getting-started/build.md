@@ -109,6 +109,14 @@ The profiles come before the location: `just build srv` would look for a profile
 
 The `desktop` target has no user account: GDM shows its login screen, but nobody can log in. Creating a `systemd-homed` account at first boot is tracked in [#38](https://github.com/linagora/debian-secnumcloud-1/issues/38). AppArmor (apparmor.d) is not installed.
 
+### Network
+
+Each target chooses its network daemon. `core` enables none.
+
+- `cloudimg` and `baremetal` use `systemd-networkd`. Both profiles add the shared tree `mkosi.networkd/` with `ExtraTrees=`: `80-ethernet.network` (DHCP on every Ethernet interface) and `10-networkd.preset`, which enables `systemd-networkd`.
+- `desktop` uses NetworkManager, through which GNOME configures wifi and VPN. `systemd-networkd` ships in the `systemd` package, so it stays in the image, and Debian's `90-systemd.preset` enables it. The profile ships `10-desktop-network.preset`, read first, which disables `systemd-networkd`, its sockets and `systemd-networkd-wait-online`. mkosi applies the presets (`systemctl preset-all`) after the postinstall scripts.
+- `/etc` is read-only, so NetworkManager saves its connections in `/var/lib/NetworkManager/system-connections` (`[keyfile] path=` in `/usr/lib/NetworkManager/conf.d/`).
+
 ### Kernel modules
 
 `clean.conf` removes kernel modules that a server does not need, for every target: sound (`/sound/`), sensors (`/drivers/iio/`), cameras and video (`/drivers/media/`), wifi (`/drivers/net/wireless/`) and InfiniBand (`/drivers/infiniband/`).

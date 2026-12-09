@@ -1,0 +1,16 @@
+#!/bin/sh
+set -eu
+# Après un redémarrage, le TPM2 rouvre /var sans saisie et son contenu est conservé
+marque=/var/lib/ccbdos-test-reboot
+case "${AUTOPKGTEST_REBOOT_MARK:-}" in
+"")
+    echo "écrit avant le redémarrage" > "$marque"
+    /tmp/autopkgtest-reboot apres
+    ;;
+apres)
+    cat "$marque"
+    [ "$(mountpoint -x /dev/mapper/var)" = "$(mountpoint -d /var)" ]
+    # systemd-cryptsetup@var.service n'existe que dans l'initrd : on vérifie le volume ouvert
+    cryptsetup status var | grep -q "type: *LUKS2"
+    ;;
+esac

@@ -15,6 +15,7 @@ Documentation site: <https://linagora.github.io/debian-secnumcloud-1/>, built fr
 | `mkosi.images/core/` | base tree shared by every image (packages, `mkosi.extra/`, finalize scripts) |
 | `extension.conf`, `mkosi.images/<bundle>/` | bundles (sysext / confext) built on core; `devel`: debugging tools |
 | `mkosi.images/core/mkosi.profiles/`, `mkosi.profiles/` | mkosi profiles (`cloudimg`, `baremetal`, `desktop`, `dev`, `test`) |
+| `mkosi.networkd/` | `systemd-networkd` tree (`80-ethernet.network`, preset) added by `cloudimg` and `baremetal`; `desktop` uses NetworkManager |
 | `mkosi.repart/` | partitions of the built image (ESP, root, verity) |
 | `mkosi.images/core/mkosi.extra/usr/lib/repart.d/` | partitions created at first boot (empty second root slot, `/var`) |
 | `mkosi.images/core/mkosi.extra/usr/lib/repart.sysinstall.d/`, `.../ccbdos/repart/` | installer schemes: `standard`, `home-separe` (copies of `repart.d/`, keep identical) |

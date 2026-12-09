@@ -72,7 +72,7 @@ The boundary is the signature: what the firmware, `systemd-boot` and systemd acc
 | 7 | systemd-homed, FIDO2 | Thief reading the home directory; stolen password | Planned (AUT-01, FID-02) |
 | 8 | Signed extensions, IPE | Local attacker running or installing code | Planned (EXT-01, SEC-03) |
 
-- `/var` is mounted from the initrd (`systemd.mount-extra=PARTLABEL=CCBDos-var:/var:ext4:x-initrd.mount`), so the links to `/var/etc` work from the very start of the system.
+- `/var` is a LUKS2 volume. The initrd opens it with the TPM2 (`/etc/crypttab` of the initrd) and mounts it (`systemd.mount-extra=/dev/mapper/var:/var:ext4:x-initrd.mount`), so the links to `/var/etc` work from the very start of the system.
 - `/root` is a bind mount of `/var/roothome`. `/home` is a bind mount of `/var/home`, or a dedicated partition with the separate home scheme (see [Partition schemes](../installation/partition-schemes.md)).
 - The system journal is persistent and limited to 1 GB.
 - The partition is declared with `FactoryReset=yes`. A factory reset erases it and recreates it empty at the next boot, which brings the machine back to the state of the image.
@@ -89,13 +89,13 @@ TODO
 | `root` | 3 GB | The operating system (ext4) | Read-only, verified by dm-verity |
 | `root-verity` | 128 MB | dm-verity hash tree of `root` | Used for verification |
 | `root-verity-sig` | Small | Signature of the root hash | Signed with the project key |
-| `var` | Rest of the disk (at least 1 GB) | Machine state: `/var`, `/home`, `/root`, mutable `/etc` entries | Writable, not encrypted |
+| `var` | Rest of the disk (at least 1 GB) | Machine state: `/var`, `/home`, `/root`, mutable `/etc` entries | Writable, LUKS2 sealed to the TPM2 |
 
 The first four partitions are produced by the build (`mkosi.repart/`). `systemd-repart` creates `var` on the target disk at first boot (`usr/lib/repart.d/40-var.conf`). The root size is fixed to leave room for a second root slot (A/B updates).
 
 ### Data at rest
 
-[ADR-0007](../adr/0008-encryption-scope.md) sets what is encrypted. Everything specific to the workstation is encrypted. The public image stays in clear, protected by Secure Boot and dm-verity.
+[ADR-0008](../adr/0008-encryption-scope.md) sets what is encrypted. Everything specific to the workstation is encrypted. The public image stays in clear, protected by Secure Boot and dm-verity.
 
 | Volume | Encrypted | Unlocked by |
 |---|---|---|
@@ -105,7 +105,7 @@ The first four partitions are produced by the build (`mkosi.repart/`). `systemd-
 | `/home` (`home-separe` scheme) | LUKS2 | Same as `/var` |
 | Home of each account | LUKS2 image managed by `systemd-homed` | User credentials at login (password, then YubiKey) |
 
-The root is not encrypted, unlike the wording of section 3.3 of the specification: its content is public, and `systemd-sysupdate` cannot write to an encrypted slot. The TPM2 PCR policy and the recovery key are set by #41.
+The root is not encrypted, unlike the wording of section 3.3 of the specification: its content is public, and `systemd-sysupdate` cannot write to an encrypted slot. The TPM2 releases the key only if PCR 7 (Secure Boot state and keys) is unchanged and PCR 11 (the UKI) carries a signature by the project key, see [ADR-0009](../adr/0009-tpm2-pcr-policy.md).
 
 A thief who boots the workstation reaches GDM with `/var` unlocked by the TPM2. The homes stay closed until the user logs in.
 
