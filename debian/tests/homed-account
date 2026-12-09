@@ -1,0 +1,30 @@
+#!/bin/sh
+set -eu
+# Un compte systemd-homed a un home LUKS2, conservé après redémarrage
+user=homedtest
+# Mot de passe du compte jetable, lu par homectl dans l'environnement
+export PASSWORD=Test-homed-2026 NEWPASSWORD=Test-homed-2026
+
+check_luks2() {
+    uuid=$(cat "/sys/dev/block/$(mountpoint -d "/home/$user")/dm/uuid")
+    echo "home : $uuid"
+    case $uuid in CRYPT-LUKS2-*) ;; *) exit 1 ;; esac
+}
+
+case "${AUTOPKGTEST_REBOOT_MARK:-}" in
+"")
+    homectl create "$user" --storage=luks --disk-size=500M --enforce-password-policy=no
+    homectl activate "$user"
+    check_luks2
+    touch "/home/$user/persistent"
+    homectl deactivate "$user"
+    /tmp/autopkgtest-reboot rebooted
+    ;;
+rebooted)
+    homectl activate "$user"
+    check_luks2
+    [ -e "/home/$user/persistent" ]
+    homectl deactivate "$user"
+    homectl remove "$user"
+    ;;
+esac

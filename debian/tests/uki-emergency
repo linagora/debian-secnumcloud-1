@@ -1,0 +1,6 @@
+#!/bin/sh
+set -eu
+# L'entrée « mode urgence » existe. Son démarrage se teste à la main (docs/development/tests.md)
+. "$(dirname "$0")/lib.sh"
+
+boot_entry "$(image_version)" systemd.unit=emergency.target

@@ -1,0 +1,30 @@
+#!/bin/sh
+set -eu
+# La remise à zéro recrée /var sans toucher aux emplacements A et B
+. "$(dirname "$0")/lib.sh"
+state=$AUTOPKGTEST_ARTIFACTS
+marker=/var/lib/test-factory-reset
+
+# Partitions hors /var : mêmes identifiants avant et après
+partitions() {
+    lsblk -rno PARTUUID,PARTLABEL | grep -v -e CCBDos-var -e '^ *$' | sort
+}
+
+case "${AUTOPKGTEST_REBOOT_MARK:-}" in
+"")
+    touch "$marker"
+    partitions >"$state/partitions"
+    entry=$(boot_entry "$(image_version)" systemd.factory_reset=1)
+    bootctl set-oneshot "$entry"
+    # /var est effacée, avec l'état qu'autopkgtest y sauve : il est copié sur l'ESP
+    # (test-restore-reboot-state.service le remet en place)
+    /tmp/autopkgtest-reboot-prepare reset
+    cp /var/cache/autopkgtest-tmpdir.tar /boot/
+    # Deux redémarrages : l'initrd efface /var puis redémarre sur l'entrée normale
+    reboot
+    ;;
+reset)
+    if [ -e "$marker" ]; then echo "/var n'a pas été recréée"; exit 1; fi
+    partitions | diff "$state/partitions" -
+    ;;
+esac

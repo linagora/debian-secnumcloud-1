@@ -50,7 +50,9 @@ just release-keys                    # release keys in release/ (publishing work
 just release <target>                # release build: release keys, project update server
 just deploy <target>                 # publish the release build (account ccbdos-release)
 just deploy-test                     # publish the current dev build to test/<machine>/ (account ccbdos-test)
-just test                            # autopkgtest on the last baremetal,test build (docs/development/tests.md)
+just test                            # autopkgtest on the last desktop,test build (docs/development/tests.md)
+just test-keep                       # keep that build as version N for the ab-update test
+just test-all                        # build N and N+1, run every test (local only, not srv)
 ```
 
 The update server written into a dev image is chosen at build time by `CCBD_UPDATE_SERVER`:
@@ -131,7 +133,7 @@ Applies to everything written for this repository: issues, PRs, commits, comment
 
 ## Vocabulary
 
-- **profile**: an mkosi profile only (`cloudimg`, `baremetal`, `desktop`: target, exactly one; `dev`, `test`: options; `test` is for `just test` only, with `baremetal`, never delivered).
+- **profile**: an mkosi profile only (`cloudimg`, `baremetal`, `desktop`: target, exactly one; `dev`, `test`: options; `test` is for `just test` only, with `desktop`, never delivered).
 - **bundle**: a system or configuration extension (sysext / confext) grouping tools for one use.
 - **core**: the base tree in `mkosi.images/core/`, shared by every image.
 

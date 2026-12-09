@@ -1,0 +1,19 @@
+#!/bin/sh
+set -eu
+# Le bundle devel signé est fusionné
+. "$(dirname "$0")/lib.sh"
+
+cleanup() {
+    rm -f /var/lib/extensions/devel.raw
+    systemd-sysext refresh
+}
+trap cleanup EXIT
+
+if command -v strace >/dev/null; then echo "strace déjà présent sans le bundle"; exit 1; fi
+
+share current
+mkdir -p /var/lib/extensions
+zstd -d -q "/run/ccbd/current/devel/devel_$(image_version).raw.zst" -o /var/lib/extensions/devel.raw
+systemd-sysext refresh
+systemd-sysext status
+strace -V

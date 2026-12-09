@@ -107,6 +107,8 @@ The first four partitions are produced by the build (`mkosi.repart/`). `systemd-
 
 The root is not encrypted, unlike the wording of section 3.3 of the specification: its content is public, and `systemd-sysupdate` cannot write to an encrypted slot. The TPM2 releases the key only if PCR 7 (Secure Boot state and keys) is unchanged and PCR 11 (the UKI) carries a signature by the project key, see [ADR-0009](../adr/0009-tpm2-pcr-policy.md).
 
+The image includes `cryptsetup` (package `cryptsetup-bin`). `systemd-cryptenroll` lists the slots of a volume but not the PCRs a TPM2 slot is bound to. `cryptsetup luksDump` shows them, so the administrator can check a TPM2 enrollment ([Key management](../administration/keys.md)). It needs root, and gives root nothing new: root can already add and remove slots with `systemd-cryptenroll`.
+
 A thief who boots the workstation reaches GDM with `/var` unlocked by the TPM2. The homes stay closed until the user logs in.
 
 ### Read-only `/etc`
@@ -137,8 +139,10 @@ The dpkg database is on the verified root, in `/usr/lib/sysimage/dpkg`. `/var/li
 
 `dev` and `test` weaken the image on purpose and must never be delivered:
 
-- `dev`: root shell without password on the consoles, emergency and rescue shells without `sulogin` in the initrd;
-- `test`: root shell on the `hvc1` virtio console and an account with a known password, for the autopkgtest bench ([Tests](../development/tests.md)).
+- `dev`: root shell without password on the consoles, emergency and rescue shells without `sulogin` in the initrd, trust in the dev CA of `just serve-updates`;
+- `test`: root shell on the `hvc1` virtio console and an account with a known password, for the autopkgtest bench.
+
+Content of both profiles: [Build](../getting-started/build.md#options).
 
 ## Known gaps
 
