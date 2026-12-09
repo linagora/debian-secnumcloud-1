@@ -107,6 +107,8 @@ The first four partitions are produced by the build (`mkosi.repart/`). `systemd-
 
 The root is not encrypted, unlike the wording of section 3.3 of the specification: its content is public, and `systemd-sysupdate` cannot write to an encrypted slot. The TPM2 releases the key only if PCR 7 (Secure Boot state and keys) is unchanged and PCR 11 (the UKI) carries a signature by the project key, see [ADR-0009](../adr/0009-tpm2-pcr-policy.md).
 
+The image includes `cryptsetup` (package `cryptsetup-bin`). `systemd-cryptenroll` lists the slots of a volume but not the PCRs a TPM2 slot is bound to. `cryptsetup luksDump` shows them, so the administrator can check a TPM2 enrollment ([Key management](../administration/keys.md)). It needs root, and gives root nothing new: root can already add and remove slots with `systemd-cryptenroll`.
+
 A thief who boots the workstation reaches GDM with `/var` unlocked by the TPM2. The homes stay closed until the user logs in.
 
 ### Read-only `/etc`
