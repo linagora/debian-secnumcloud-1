@@ -13,6 +13,11 @@
 #   just tls [srv]                   CA de dev et certificat de serve-updates (srv : copie la CA sur le serveur)
 #   just dev-setup                   crée les clés de dev manquantes (verity, GPG, CA de dev)
 #   just serve-updates               serveur de mise à jour local : https://192.168.122.1:8443/
+#   just release-keys                clés de publication (release/) : verity, Secure Boot, GPG
+#   just release cloudimg            build de publication d'une cible (clés release/, serveur du projet)
+#   just deploy cloudimg             publie le build release (compte ccbdos-release)
+#   just deploy-test                 publie le build dev dans test/<nom>/ (compte ccbdos-test)
+#   CCBD_UPDATE_SERVER=vps just build cloudimg,dev   build de dev mis à jour depuis le VPS (défaut : local)
 #   just test                        tests autopkgtest sur le dernier build 'baremetal,test'
 # !! 'just build srv' = profil 'srv' (inexistant) : toujours donner le profil avant le lieu.
 #
@@ -30,7 +35,10 @@
 #   CCBD_PROFILE=cloudimg             profils par défaut de 'just build'
 #   CCBD_REMOTE=ccbd                  alias SSH du serveur de build
 #   CCBD_SSH_KEY=~/.ssh/id_ed25519    clé SSH injectée dans la VM (la .pub doit exister)
-#   CCBD_UPDATE_URL=https://192.168.122.1:8443/  serveur de mise à jour inscrit dans l'image (figé au build)
+#   CCBD_UPDATE_SERVER=local          serveur des builds de dev : local (just serve-updates, défaut) ou vps (just deploy-test)
+#   CCBD_UPDATES_BASE=https://51.195.222.221/ccbdos/  serveur de mise à jour du projet (VPS, défaut)
+#   CCBD_TESTER=<nom>                 sous-dossier de test de cette machine (défaut : nom de la machine)
+#   CCBD_UPDATE_URL=<url>             URL imposée, prioritaire sur CCBD_UPDATE_SERVER (cas particuliers)
 
 set shell := ["bash", "-euo", "pipefail", "-c"]
 set dotenv-load
@@ -78,8 +86,25 @@ serve_port := "8443"
 # CA de dev et certificat de just serve-updates (ignorés par git)
 tls        := ".tls"
 
-# Serveur de mise à jour inscrit dans l'image (transferts sysupdate). Défaut : just serve-updates
-update_url := env("CCBD_UPDATE_URL", "https://" + serve_ip + ":" + serve_port + "/")
+# Serveur de mise à jour du projet (VPS) : just release / deploy / deploy-test
+updates_base  := env("CCBD_UPDATES_BASE", "https://51.195.222.221/ccbdos/")
+release_url   := updates_base + "images/"
+tester        := env("CCBD_TESTER", `hostname | tr A-Z a-z`)
+test_url      := updates_base + "test/" + tester + "/"
+local_url     := "https://" + serve_ip + ":" + serve_port + "/"
+
+# Serveur inscrit dans les builds de dev (transferts sysupdate, figé au build) :
+#   local : just serve-updates sur l'hôte des VM (défaut) ; vps : just deploy-test, dossier test/<nom>/ du VPS
+update_server := env("CCBD_UPDATE_SERVER", "local")
+dev_url       := if update_server == "local" { local_url } else if update_server == "vps" { test_url } else { error("CCBD_UPDATE_SERVER : local ou vps") }
+update_url    := env("CCBD_UPDATE_URL", dev_url)
+
+# Alias SSH des comptes de publication (~/.ssh/config), limités à rsync dans leur dossier
+publish      := "ccbdos-release"
+publish_test := "ccbdos-test"
+# Clés de publication (ignorées par git), sur le poste de publication seulement
+rel          := "release"
+targets      := "cloudimg baremetal desktop"
 
 [private]
 default:
@@ -208,7 +233,7 @@ build-srv profiles: sync
     [[ ",{{profiles}}," != *,dev,* ]] || ssh {{remote}} 'test -f {{rdir}}/{{tls}}/ca/ccbdos-dev-ca.crt' \
         || { echo "Profil dev : CA de dev absente sur {{remote}}:{{rdir}} : lancer 'just tls srv'" >&2; exit 1; }
     mkdir -p logs
-    ssh {{remote}} 'cd {{rdir}} && rm -rf {{out}} && mkdir {{out}} && GNUPGHOME="$PWD/mkosi.gnupg" UPDATE_URL="{{update_url}}" mkosi --profile={{profiles}} -B -ff build' 2>&1 | tee "logs/{{stamp}}_build-srv.log"
+    ssh {{remote}} 'cd {{rdir}} && rm -rf {{out}} && mkdir {{out}} && GNUPGHOME="$PWD/mkosi.gnupg" UPDATE_URL="{{update_url}}" UPDATE_KEYS=. mkosi --profile={{profiles}} -B -ff build' 2>&1 | tee "logs/{{stamp}}_build-srv.log"
 
 # Télécharge le dernier build serveur : image, partitions et UKI (déjà compressées par mkosi), SHA256SUMS et sa signature
 [group('build')]
@@ -218,9 +243,12 @@ fetch:
     v=$(ssh {{remote}} 'cat {{rdir}}/mkosi.version')
     echo "Version : $v"
     mkdir -p {{out}}
-    # Image disque (<image>_<v>_<arch>.*) et extensions (<nom>/<nom>_<v>.raw.zst), sans l'arbre core/
+    # Marqueurs du build précédent : remplacés par ceux du serveur (lus par just deploy / deploy-test)
+    rm -f {{out}}/update-url {{out}}/dev-build
+    # Image disque (<image>_<v>_<arch>.*), extensions (<nom>/<nom>_<v>.raw.zst) et marqueurs, sans l'arbre core/
     rsync -a --info=progress2 --prune-empty-dirs --exclude='/core/' \
-        --include="*_${v}[._]*" --include='SHA256SUMS*' --include='*/' --exclude='*' \
+        --include="*_${v}[._]*" --include='SHA256SUMS*' --include='/update-url' --include='/dev-build' \
+        --include='*/' --exclude='*' \
         "{{remote}}:{{rdir}}/{{out}}/" {{out}}/
     echo "$v" > mkosi.version
     ls -lsh {{out}}/
@@ -242,19 +270,24 @@ docker-image:
     docker build -t {{image}} env/
 
 # Build en local dans Docker (images précédentes supprimées), log horodaté
+# keys : . (clés de dev) ou release (clés de publication) ; url : serveur inscrit dans l'image
 [private]
-build-docker profiles: docker-image
-    test -f mkosi.key && test -f mkosi.crt \
-        || { echo "Clé de signature verity absente (mkosi.key/mkosi.crt) : lancer 'just genkey'" >&2; exit 1; }
-    test -f mkosi.gnupg/import-pubring.pgp \
-        || { echo "Clé GPG absente (mkosi.gnupg/) : lancer 'just gpgkey'" >&2; exit 1; }
+build-docker profiles keys="." url=update_url: docker-image
+    test -f {{keys}}/mkosi.key && test -f {{keys}}/mkosi.crt \
+        || { echo "Clé de signature verity absente ({{keys}}/mkosi.key) : lancer 'just genkey'" >&2; exit 1; }
+    test -f {{keys}}/mkosi.gnupg/import-pubring.pgp \
+        || { echo "Clé GPG absente ({{keys}}/mkosi.gnupg/) : lancer 'just gpgkey'" >&2; exit 1; }
     [[ ",{{profiles}}," != *,dev,* ]] || test -f {{tls}}/ca/ccbdos-dev-ca.crt \
         || { echo "Profil dev : CA de dev absente ({{tls}}/ca/) : lancer 'just tls'" >&2; exit 1; }
     mkdir -p logs
     docker run --rm -v "$PWD":/work --entrypoint rm {{image}} -rf {{out}}
     mkdir {{out}}
-    {{docker}} -e GNUPGHOME=/work/mkosi.gnupg -e UPDATE_URL="{{update_url}}" {{image}} --profile={{profiles}} -B -ff build 2>&1 | tee "logs/{{stamp}}_build-docker.log"
-    docker run --rm -v "$PWD":/work --entrypoint chown {{image}} -R "$(id -u):$(id -g)" {{out}} mkosi.version .mkosi-private mkosi.gnupg
+    {{docker}} -e GNUPGHOME=/work/{{keys}}/mkosi.gnupg -e UPDATE_URL="{{url}}" -e UPDATE_KEYS="{{keys}}" {{image}} \
+        --profile={{profiles}} \
+        --secure-boot-key={{keys}}/mkosi.key --secure-boot-certificate={{keys}}/mkosi.crt \
+        --verity-key={{keys}}/mkosi.key --verity-certificate={{keys}}/mkosi.crt \
+        -B -ff build 2>&1 | tee "logs/{{stamp}}_build-docker.log"
+    docker run --rm -v "$PWD":/work --entrypoint chown {{image}} -R "$(id -u):$(id -g)" {{out}} mkosi.version .mkosi-private {{keys}}/mkosi.gnupg
 
 [private]
 shell-docker: docker-image
@@ -265,6 +298,79 @@ shell-docker: docker-image
 clean-docker: docker-image
     docker run --rm -v "$PWD":/work --entrypoint rm {{image}} -rf {{out}} mkosi.cache mkosi.tools mkosi.tools.manifest .mkosi-private
 
+# --- Publication -----------------------------------------------------------
+# Clés de publication (release/, ignoré par git) : créées une fois, sur le poste de publication.
+# Jamais copiées sur le serveur de build ni sur le VPS (docs/adr/0012-update-server-release-keys.md).
+
+# Crée les clés de publication : verity et Secure Boot, GPG des SHA256SUMS
+[group('release')]
+release-keys:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    test ! -e {{rel}} || { echo "Clés de publication déjà présentes ({{rel}}/) : rien n'est fait" >&2; exit 1; }
+    mkdir -m 700 {{rel}} {{rel}}/mkosi.gnupg
+    # Verity et Secure Boot : même format que mkosi genkey
+    openssl req -x509 -newkey rsa:2048 -nodes -days 3650 -subj "/CN=CCBDos release" \
+        -keyout {{rel}}/mkosi.key -out {{rel}}/mkosi.crt
+    # GPG : signe SHA256SUMS, clé publique livrée dans l'image (finalize-update-source)
+    gpg --homedir {{rel}}/mkosi.gnupg --batch --passphrase '' \
+        --quick-gen-key "CCBDos release <release@ccbdos.invalid>" ed25519 sign never
+    gpg --homedir {{rel}}/mkosi.gnupg --export > {{rel}}/mkosi.gnupg/import-pubring.pgp
+    gpgconf --homedir {{rel}}/mkosi.gnupg --kill gpg-agent
+    echo "Clés de publication créées dans {{rel}}/ : à sauvegarder hors ligne"
+
+# Build de publication d'une cible : clés release/, serveur du projet ; jamais de profil dev ni test
+[group('release')]
+release target:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    [[ " {{targets}} " == *" {{target}} "* ]] \
+        || { echo "Cible '{{target}}' : une seule cible parmi {{targets}}, sans option" >&2; exit 1; }
+    test -f {{rel}}/mkosi.gnupg/import-pubring.pgp || { echo "Pas de clés de publication : lancer 'just release-keys'" >&2; exit 1; }
+    just build-docker {{target}} {{rel}} "{{release_url}}{{target}}/"
+
+# Publie le dernier build release d'une cible (compte ccbdos-release)
+[group('release')]
+deploy target:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    [[ " {{targets}} " == *" {{target}} "* ]] || { echo "Cible '{{target}}' inconnue : {{targets}}" >&2; exit 1; }
+    test ! -e {{out}}/dev-build \
+        || { echo "{{out}} contient un build dev : jamais publié dans images/, lancer 'just release {{target}}'" >&2; exit 1; }
+    url="{{release_url}}{{target}}/"
+    [[ "$(cat {{out}}/update-url 2>/dev/null)" == "$url" ]] \
+        || { echo "{{out}} n'est pas un build release de {{target}} (URL attendue : $url) : lancer 'just release {{target}}'" >&2; exit 1; }
+    just push {{rel}} {{publish}}:{{target}}/
+
+# Publie le build courant (dev compris) dans test/<nom>/ (compte ccbdos-test), pour tester une mise à jour depuis le VPS
+[group('release')]
+deploy-test:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    [[ "$(cat {{out}}/update-url 2>/dev/null)" == "{{test_url}}" ]] \
+        || { echo "Le build ne pointe pas vers le VPS ({{test_url}}) : CCBD_UPDATE_SERVER=vps just build <cible>,dev" >&2; exit 1; }
+    just push . {{publish_test}}:
+
+# Vérifie les SHA256SUMS (image disque et bundles) avec la clé publique de keys, puis rsync vers dest
+[private]
+push keys dest:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    for d in {{out}} {{out}}/*/; do
+        [[ -f "$d/SHA256SUMS" ]] || continue
+        gpgv --keyring "$PWD/{{keys}}/mkosi.gnupg/import-pubring.pgp" "$d/SHA256SUMS.gpg" "$d/SHA256SUMS" 2>/dev/null \
+            || { echo "$d/SHA256SUMS n'est pas signé par la clé de {{keys}}/mkosi.gnupg" >&2; exit 1; }
+    done
+    echo "Publication de $(cat mkosi.version) vers {{dest}} ($(cat {{out}}/update-url))"
+    # --delay-updates : les fichiers changent tous à la fin, un client ne voit pas une version à moitié publiée
+    rsync --recursive --links --compress --verbose --prune-empty-dirs --delay-updates --delete-after \
+        --exclude='/core/' --exclude='/.mkosi-private/' \
+        --include='SHA256SUMS' --include='SHA256SUMS.gpg' \
+        --include='/*.efi' --include='/*.root-*.raw.zst' \
+        --include='/*/' --include='/*/*.raw.zst' \
+        --exclude='*' \
+        {{out}}/ {{dest}}
+
 # --- libvirt ---------------------------------------------------------------
 
 # Serveur de mise à jour local en HTTPS : sert mkosi.output sur https://192.168.122.1:8443/ (Ctrl-C pour arrêter)
@@ -274,6 +380,9 @@ serve-updates:
     set -euo pipefail
     test -f {{tls}}/server.crt || { echo "Certificat absent ({{tls}}/) : lancer 'just tls'" >&2; exit 1; }
     test -f {{out}}/SHA256SUMS.gpg || { echo "Rien à servir dans {{out}} : lancer 'just build <cible>,dev'" >&2; exit 1; }
+    url="$(cat {{out}}/update-url 2>/dev/null || true)"
+    [[ "$url" == "{{local_url}}" ]] \
+        || echo "Attention : ce build pointe vers ${url:-?}, pas vers ce serveur local (CCBD_UPDATE_SERVER=local just build ...)" >&2
     ip -br addr | grep -qw '{{serve_ip}}' \
         || { echo "Adresse {{serve_ip}} absente : réseau libvirt 'default' arrêté ? (virsh {{virsh_c}} net-start default)" >&2; exit 1; }
     echo "Serveur de mise à jour : https://{{serve_ip}}:{{serve_port}}/ (version $(cat mkosi.version)), Ctrl-C pour arrêter"

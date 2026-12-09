@@ -22,7 +22,7 @@ Documentation site: <https://linagora.github.io/debian-secnumcloud-1/>, built fr
 | `mkosi.images/core/mkosi.extra/usr/lib/sysupdate.d/` | A/B update transfers (root, verity, signature, UKI); bundle transfers are written by `finalize-sysupdate`; `@UPDATE_URL@` replaced at build |
 | `mkosi.initrd.conf/` | initrd configuration |
 | `mkosi.finalize`, `mkosi.sandbox/usr/bin/` | build-time scripts run on the final tree (`/etc` redirections, update server URL and public key) |
-| `mkosi.postoutput` | after the build: `SHA256SUMS` and `SHA256SUMS.gpg` laid out for sysupdate |
+| `mkosi.postoutput` | after the build: `SHA256SUMS` and `SHA256SUMS.gpg` laid out for sysupdate; `dev-build` and `update-url` read by `just deploy` |
 | `Justfile` | every build, VM and cleanup command; its header documents them |
 | `env/Dockerfile` | local build container |
 | `docs/` | Zensical site: guides, security design, ADRs (`docs/adr/`), R&D journal (`docs/rd-journal/`) |
@@ -46,13 +46,22 @@ just gpgkey [srv]                    # dev GPG key signing SHA256SUMS (srv: copy
 just tls [srv]                       # dev CA and certificate of serve-updates (srv: copy the CA)
 just dev-setup                       # create the missing dev keys (verity, GPG, dev CA)
 just serve-updates                   # local HTTPS update server: https://192.168.122.1:8443/
+just release-keys                    # release keys in release/ (publishing workstation only)
+just release <target>                # release build: release keys, project update server
+just deploy <target>                 # publish the release build (account ccbdos-release)
+just deploy-test                     # publish the current dev build to test/<machine>/ (account ccbdos-test)
 just test                            # autopkgtest on the last baremetal,test build (docs/development/tests.md)
 ```
 
-The update server written into the image comes from `CCBD_UPDATE_URL` in `.env`
-(default `https://192.168.122.1:8443/`, `just serve-updates` on the host seen from a libvirt VM); without
-`just`: `UPDATE_URL=<url> mkosi build`. It is fixed at build time. Only `dev` images trust the dev CA,
-so A/B update tests use `<target>,dev` builds. Debian ships no `updatectl`: use
+The update server written into a dev image is chosen at build time by `CCBD_UPDATE_SERVER`:
+`local` (default, `https://192.168.122.1:8443/`, `just serve-updates` on the host seen from a libvirt VM) or
+`vps` (`https://51.195.222.221/ccbdos/test/<machine>/`, published by `just deploy-test`). `CCBD_UPDATE_URL`
+overrides both; without `just`: `UPDATE_URL=<url> mkosi build`. It is fixed at build time.
+Release builds (`just release`) point to `${CCBD_UPDATES_BASE}images/<target>/` and are signed by the
+release keys; they never run on the build server. A build made on the server goes to the VPS through
+`just fetch` then `just deploy-test` from the developer machine. Which command for which setup (local or
+server build, local or VPS update server): `docs/getting-started/update-servers.md`. Only `dev` images trust the dev CA,
+so A/B update tests with `just serve-updates` use `<target>,dev` builds; the VPS (Let's Encrypt) accepts any build. Debian ships no `updatectl`: use
 `/usr/lib/systemd/systemd-sysupdate` in the VM. The host firewall must accept TCP 8443 on `virbr0`.
 
 `just build srv` builds a profile named `srv`, which does not exist: always give the profile before the location.
@@ -64,10 +73,11 @@ Never overwrite or delete a log; quote the relevant lines in the issue or PR. `l
 ## Secrets
 
 Never commit, print or copy `mkosi.key`, `mkosi.crt`, `mkosi.local.conf`, `.env` or anything under
-`mkosi.credentials/`, `mkosi.gnupg/` or `.tls/`. Each developer creates their own development keys with
+`mkosi.credentials/`, `mkosi.gnupg/`, `.tls/` or `release/`. Each developer creates their own development keys with
 `just dev-setup`: verity signing key (`just genkey`), GPG key signing `SHA256SUMS` (`just gpgkey`, its public
 key is copied into the image at build) and the dev CA of `just serve-updates` (`just tls`, trusted by `dev`
 images only). Keys are never copied between machines: each machine is a separate developer.
+Release keys (`release/`, `just release-keys`) exist only on the publishing workstation (docs/administration/keys.md).
 
 ## Working rules
 

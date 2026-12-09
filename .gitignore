@@ -12,6 +12,7 @@ mkosi.local.conf
 mkosi.credentials/
 mkosi.gnupg/
 .tls/
+release/
 *.gpg
 *.pem
 
