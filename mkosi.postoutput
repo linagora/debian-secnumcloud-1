@@ -6,3 +6,12 @@ set -eu -o pipefail
 
 # SHA256SUMS et SHA256SUMS.gpg des transferts racine et UKI
 publish-sysupdate
+
+# Un build dev n'est jamais publié dans images/ : marqueur lu par just deploy. Le
+# build commence par vider mkosi.output, le marqueur ne reste pas d'un build à l'autre.
+if [[ " ${PROFILES:-} " == *" dev "* ]]; then
+    touch "$OUTPUTDIR/dev-build"
+fi
+
+# Serveur inscrit dans l'image : just deploy et deploy-test vérifient qu'il correspond à la destination
+printf '%s\n' "$UPDATE_URL" >"$OUTPUTDIR/update-url"

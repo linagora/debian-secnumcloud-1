@@ -8,8 +8,9 @@ set -eu -o pipefail
 
 : "${UPDATE_URL:?UPDATE_URL vide : CCBD_UPDATE_URL dans .env, ou UPDATE_URL=<url> mkosi build}"
 
-pubring="$SRCDIR/mkosi.gnupg/import-pubring.pgp"
-[[ -f "$pubring" ]] || { echo "Clé publique absente ($pubring) : lancer 'just gpgkey'" >&2; exit 1; }
+# Clé publique du trousseau qui signe ce build : dev (.) ou publication (release)
+pubring="$SRCDIR/${UPDATE_KEYS:-.}/mkosi.gnupg/import-pubring.pgp"
+[[ -f "$pubring" ]] || { echo "Clé publique absente ($pubring) : lancer 'just gpgkey' ou 'just release-keys'" >&2; exit 1; }
 
 install -D -m 0644 "$pubring" "$BUILDROOT/usr/lib/systemd/import-pubring.pgp"
 

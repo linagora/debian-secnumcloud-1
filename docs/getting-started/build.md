@@ -21,8 +21,23 @@ Local (Docker)
 Remote server
 
     - `just`, `rsync`, `zstd` on the workstation
-    - On the server: mkosi 27 or later, `rsync`, `zstd`
+    - A user account on the build server, with your SSH public key in its `~/.ssh/authorized_keys`: every recipe opens
+      several SSH connections and none of them can ask for a password
+    - On the server: mkosi 27 or later, `rsync`, `zstd`; mkosi runs as this user, without `sudo`
     - An SSH alias for the server in `~/.ssh/config` (default name: `ccbd`)
+
+    The project build server is `ccbd` (TELECOM Nancy, school VPN required): ask its administrator for an account and
+    send them your public key. Without access to `ccbd`, any Debian server that meets the conditions above works the same
+    way: create the account, install the packages, add your key, then point `CCBD_REMOTE` to its SSH alias.
+
+    ```
+    Host ccbd
+        HostName 193.50.40.75
+        User <login>
+        IdentityFile ~/.ssh/id_ed25519
+    ```
+
+    Test: `ssh ccbd 'mkosi --version'` must print the version without asking for a password.
 
 ### Local settings
 
