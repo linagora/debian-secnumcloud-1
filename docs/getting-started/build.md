@@ -98,7 +98,8 @@ The image is built for one target, chosen with an mkosi profile in `mkosi.profil
 | `cloudimg` | target (default) | VM or cloud: kernel `linux-image-cloud-amd64`, `qemu-guest-agent` |
 | `baremetal` | target | physical machine: kernel `linux-image-amd64` (full hardware drivers) |
 | `desktop` | target | administration workstation: kernel `linux-image-amd64`, GNOME desktop and GDM login screen, sound, wifi, media and sensor drivers |
-| `dev` | option | debug initrd: emergency shell in bash, without `sulogin` (never in production) |
+| `dev` | option | root shell without password, trust in the dev CA (never delivered, see [Options](#options)) |
+| `test` | option | autopkgtest bench, with `baremetal` only (never delivered, see [Options](#options)) |
 
 ```sh
 just build desktop          # local build of the desktop target
@@ -108,6 +109,23 @@ just build desktop,dev srv  # desktop target with the dev option, on the server
 The profiles come before the location: `just build srv` would look for a profile named `srv`.
 
 The `desktop` target has no user account: GDM shows its login screen, but nobody can log in. Creating a `systemd-homed` account at first boot is tracked in [#38](https://github.com/linagora/debian-secnumcloud-1/issues/38). AppArmor (apparmor.d) is not installed.
+
+### Options
+
+`dev` and `test` weaken the image on purpose ([Development profiles](../security/security-design.md#development-profiles)).
+
+`dev` has a part in each image:
+
+- `mkosi.images/core/mkosi.profiles/dev/`: root logs in without password on the consoles (`Autologin=yes`, and a drop-in of `serial-getty@ttyS0.service` for `just vm-console`). The emergency shell opens without password (`SYSTEMD_SULOGIN_FORCE=1`). The public certificate of the dev CA (`.tls/ca`, created by `just tls`) goes to `/usr/local/share/ca-certificates`, so the image trusts `just serve-updates`. `cryptsetup-bin` is added to read the LUKS header of `/var`.
+- `mkosi.initrd.conf/mkosi.profiles/dev/`: the emergency and rescue shells of the initrd run `bash` on `/dev/console`, without `sulogin`.
+
+`test` is in `mkosi.profiles/test/` and is described in [Tests](../development/tests.md):
+
+- output name `CCBDos-test_<version>_x86-64.raw`, so `just vm-create` does not take it for a normal image;
+- `systemd.firstboot=no` on the kernel command line: autopkgtest waits for the login prompt on `ttyS0`;
+- `autopkgtest@hvc1.service`: root shell on the `hvc1` virtio console, used by autopkgtest;
+- account `test` with password `test` (`mkosi.postinst.chroot`), its `/home/test` created by `tmpfiles.d`;
+- packages needed by the tests: `apt`, `python3`, `cryptsetup-bin`, `tpm2-tools`.
 
 ### Network
 
