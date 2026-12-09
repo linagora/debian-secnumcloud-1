@@ -45,15 +45,16 @@ SLOT TYPE
 In a `dev` image, `cryptsetup` (package `cryptsetup-bin`) shows the PCRs of the TPM2 slot:
 
 ```sh
-cryptsetup luksDump "$dev" | grep -E 'systemd-tpm2|tpm2-hash-pcrs|tpm2-pubkey-pcrs'
+cryptsetup luksDump "$dev" 2>&1 | grep -E 'systemd-tpm2|tpm2-hash-pcrs|tpm2-pubkey-pcrs'
 ```
 
-Expected result:
+The token details are printed by the systemd plugin of `cryptsetup` on the error output, hence `2>&1`.
+They come before the token line. Expected result:
 
 ```text
+    tpm2-hash-pcrs:   7
+    tpm2-pubkey-pcrs: 11
   0: systemd-tpm2
-        tpm2-hash-pcrs:   7
-        tpm2-pubkey-pcrs: 11
 ```
 
 `tpm2-hash-pcrs` lists the PCRs bound to their value at enrollment. `tpm2-pubkey-pcrs` lists the PCRs
@@ -69,8 +70,9 @@ The TPM2 unlocks the volume, then `systemd-cryptenroll` adds a slot with a gener
 systemd-cryptenroll --unlock-tpm2-device=auto --recovery-key "$dev"
 ```
 
-Expected result: the key is printed once, as 8 groups of 8 letters, with a QR code. Store it outside the
-machine. `systemd-cryptenroll "$dev"` lists a `recovery` slot.
+Expected result: the key is printed once, as 8 groups of 8 letters, followed by
+`New recovery key enrolled as key slot <n>.` Store the key outside the machine.
+`systemd-cryptenroll "$dev"` lists a `recovery` slot.
 
 !!! warning
     Without a recovery key, a change of PCR 7 (firmware update, new Secure Boot keys) makes `/var`
@@ -88,8 +90,8 @@ systemd-cryptenroll --unlock-tpm2-device=auto --recovery-key --wipe-slot=recover
 `systemd-cryptenroll` adds the new slot first, then wipes the old `recovery` slots only if the
 enrollment succeeded. The new slot is never wiped.
 
-Expected result: a new key is printed. `systemd-cryptenroll "$dev"` lists one `recovery` slot, at a new
-index.
+Expected result: a new key is printed, then `New recovery key enrolled as key slot <new>.` and
+`Wiped slot <old>.` `systemd-cryptenroll "$dev"` lists one `recovery` slot, at the new index.
 
 ## Enroll the TPM2 again
 
@@ -116,10 +118,17 @@ it, the new slot is bound to no fixed PCR. The PCR 11 policy is added from the p
 `/run/systemd/`. Before writing the slot, `systemd-cryptenroll` checks that the signature in
 `/run/systemd/tpm2-pcr-signature.json` unlocks it in the current state.
 
-To renew the TPM2 slot while the TPM2 still unlocks, add `--unlock-tpm2-device=auto`: no key is asked.
+If PCR 7 has not changed, the policy is the same as the current slot: `systemd-cryptenroll` answers
+`This PCR set is already enrolled, executing no operation.` and keeps the slot.
 
 Expected result: `systemd-cryptenroll "$dev"` lists one `tpm2` slot, bound to PCR 7 and PCR 11
-([List the slots](#list-the-slots)). The next boot opens `/var` without input.
+([List the slots](#list-the-slots)). After a reboot, `/var` opens without input:
+
+```sh
+journalctl -b | grep -E 'Finished systemd-cryptsetup@var|Please enter'
+```
+
+Only the `Finished systemd-cryptsetup@var.service` line is expected.
 
 ## Remove a slot
 
@@ -132,7 +141,7 @@ systemd-cryptenroll "$dev"                      # note the index of the slot
 systemd-cryptenroll --wipe-slot=<index> "$dev"
 ```
 
-Expected result: the slot is no longer listed.
+Expected result: `Wiped slot <index>.` No key is asked. The slot is no longer listed.
 
 Wiping a slot does not change the volume key. Someone who read it while the volume was open (as root on
 the running machine, for example) can still decrypt a copy of the disk. Changing the volume key means
