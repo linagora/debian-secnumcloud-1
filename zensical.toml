@@ -67,6 +67,7 @@ nav = [
     { "R&D journal" = [
         "rd-journal/index.md",
         "rd-journal/template.md",
+        "rd-journal/2026-12-09-sysinstall.md",
     ] },
 ]
 
