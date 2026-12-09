@@ -17,6 +17,10 @@
 # At boot, dpkg-status.service concatenates status.d/* to /var/lib/dpkg/status
 # once the extensions are merged, tmpfiles.d/dpkg.conf links the rest.
 #
+# The whole status (with Depends) is also copied next to the outputs, as
+# <output>.dpkg-status (core_<version>.dpkg-status for core): `just packages`
+# builds the package page of the docs from them.
+#
 # Run from mkosi.finalize in core and the disk image, and as a post
 # installation script in every extension (extension.conf): only then is core
 # still mounted under it, mkosi unmounts it and drops the paths core has before
@@ -42,9 +46,18 @@ new_stanzas() {
     ' "$@"
 }
 
+# Copy of the whole status for `just packages`, named like the other outputs
+# of the build so that `just fetch` brings it back.
+export_status() {
+    local output
+    output="$(jq -r .Output "$MKOSI_CONFIG")"
+    [[ "$output" == *"$IMAGE_VERSION"* ]] || output="${output}_$IMAGE_VERSION"
+    cp "$DB/status" "$OUTPUTDIR/$output.dpkg-status"
+}
+
 main() {
     case "$(jq -r .Format "$MKOSI_CONFIG")" in
-    confext) ;;
+    confext) return ;;
     sysext)
         new_stanzas "$DB/status.d/image" "$DB/status" >"$DB/status.d/$(jq -r .Image "$MKOSI_CONFIG")"
         ;;
@@ -58,6 +71,7 @@ main() {
         new_stanzas /dev/null "$DB/status" >"$DB/status.d/image"
         ;;
     esac
+    export_status
 }
 
 main "$@"
