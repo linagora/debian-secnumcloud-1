@@ -1,14 +1,19 @@
 #!/usr/bin/env bash
-# Lance les tests de debian/tests sur une image test : autopkgtest.sh <image.qcow2>
+# Lance les tests de debian/tests sur une image test :
+# autopkgtest.sh <image.qcow2> <sorties de sa version> [sorties de la version suivante]
 set -euo pipefail
 
 cd "$(dirname "$0")/../.."
 image=$(realpath "$1")
+CCBD_CURRENT=$(realpath "$2")
+CCBD_NEXT=${3:+$(realpath "$3")}
+export CCBD_CURRENT CCBD_NEXT
 logs="$PWD/logs/autopkgtest/$(date +%F_%H-%M-%S)"
 mkdir -p logs/autopkgtest
 
-# Overlay du disque, variables UEFI et état du TPM vont ici : vierges à chaque lancement
-TMPDIR=$(mktemp -d --tmpdir ccbdos.XXXXXX)
+# Overlay du disque, variables UEFI et état du TPM vont ici : vierges à chaque lancement.
+# Sur disque (/var/tmp) : /tmp est en RAM (tmpfs), la mise à jour A/B y écrit des Go et la VM est tuée (OOM)
+TMPDIR=$(mktemp -d -p /var/tmp ccbdos.XXXXXX)
 export TMPDIR
 trap 'rm -rf "$TMPDIR"' EXIT
 

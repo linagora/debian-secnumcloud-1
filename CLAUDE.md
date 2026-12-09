@@ -46,7 +46,9 @@ just gpgkey [srv]                    # dev GPG key signing SHA256SUMS (srv: copy
 just tls [srv]                       # dev CA and certificate of serve-updates (srv: copy the CA)
 just dev-setup                       # create the missing dev keys (verity, GPG, dev CA)
 just serve-updates                   # local HTTPS update server: https://192.168.122.1:8443/
-just test                            # autopkgtest on the last baremetal,test build (docs/development/tests.md)
+just test                            # autopkgtest on the last desktop,test build (docs/development/tests.md)
+just test-keep                       # keep that build as version N for the ab-update test
+just test-all                        # build N and N+1, run every test (local only, not srv)
 ```
 
 The update server written into the image comes from `CCBD_UPDATE_URL` in `.env`
@@ -121,7 +123,7 @@ Applies to everything written for this repository: issues, PRs, commits, comment
 
 ## Vocabulary
 
-- **profile**: an mkosi profile only (`cloudimg`, `baremetal`, `desktop`: target, exactly one; `dev`, `test`: options; `test` is for `just test` only, with `baremetal`, never delivered).
+- **profile**: an mkosi profile only (`cloudimg`, `baremetal`, `desktop`: target, exactly one; `dev`, `test`: options; `test` is for `just test` only, with `desktop`, never delivered).
 - **bundle**: a system or configuration extension (sysext / confext) grouping tools for one use.
 - **core**: the base tree in `mkosi.images/core/`, shared by every image.
 

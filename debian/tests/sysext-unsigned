@@ -1,0 +1,31 @@
+#!/bin/sh
+set -eu
+# Une sysext et une confext non signées sont refusées
+
+work=$(mktemp -d)
+cleanup() {
+    rm -rf "$work" /var/lib/extensions/unsigned.raw /var/lib/confexts/unsigned.raw
+    systemd-sysext refresh
+    systemd-confext refresh
+}
+trap cleanup EXIT
+
+# $1 : sysext ou confext, $2 : dossier des images, $3 : arbre (usr/lib ou etc)
+check() {
+    mkdir -p "$work/$1/$3/extension-release.d" "$2"
+    echo "ID=_any" >"$work/$1/$3/extension-release.d/extension-release.unsigned"
+    touch "$work/$1/$3/test-unsigned"
+    mksquashfs "$work/$1" "$2/unsigned.raw" -all-root -quiet -noappend
+
+    # Témoin : l'image est valide, elle est fusionnée quand la politique accepte tout
+    "systemd-$1" refresh --image-policy='*'
+    [ -e "/$3/test-unsigned" ]
+    "systemd-$1" unmerge
+
+    if "systemd-$1" refresh; then echo "$1 non signée acceptée"; exit 1; fi
+    if [ -e "/$3/test-unsigned" ]; then echo "$1 non signée fusionnée"; exit 1; fi
+    rm "$2/unsigned.raw"
+}
+
+check sysext /var/lib/extensions usr/lib
+check confext /var/lib/confexts etc

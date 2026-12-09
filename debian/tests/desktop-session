@@ -1,0 +1,12 @@
+#!/bin/sh
+set -eu
+# GDM est actif et affiche son écran de connexion
+
+systemctl is-active graphical.target gdm.service
+
+for _ in $(seq 60); do
+    loginctl list-sessions --no-legend | grep -qw greeter && break
+    sleep 1
+done
+loginctl list-sessions --no-legend
+loginctl list-sessions --no-legend | grep -qw greeter

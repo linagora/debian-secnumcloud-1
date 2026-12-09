@@ -1,0 +1,10 @@
+# autopkgtest garde son état dans /var/cache pendant un redémarrage. Le test factory-reset en laisse
+# une copie sur l'ESP, remise ici dans le /var recréé avant qu'autopkgtest ne la cherche
+[Unit]
+Description=Restore the autopkgtest state kept on the ESP over a factory reset
+RequiresMountsFor=/boot /var
+Before=autopkgtest@hvc1.service
+
+[Service]
+Type=oneshot
+ExecStart=sh -c 'if [ -e /boot/autopkgtest-tmpdir.tar ]; then mv /boot/autopkgtest-tmpdir.tar /var/cache/; fi'

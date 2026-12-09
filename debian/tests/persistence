@@ -1,0 +1,20 @@
+#!/bin/sh
+set -eu
+# L'identité de la machine et /var/etc survivent au redémarrage
+state=/var/lib/test-persistence
+
+case "${AUTOPKGTEST_REBOOT_MARK:-}" in
+"")
+    mkdir -p "$state"
+    cp /var/lib/dbus/machine-id "$state/machine-id"
+    cat /proc/sys/kernel/random/boot_id >"$state/boot-id"
+    touch /var/etc/test-persistence
+    /tmp/autopkgtest-reboot rebooted
+    ;;
+rebooted)
+    # le redémarrage a bien eu lieu
+    [ "$(cat /proc/sys/kernel/random/boot_id)" != "$(cat "$state/boot-id")" ]
+    cmp /var/lib/dbus/machine-id "$state/machine-id"
+    [ -e /var/etc/test-persistence ]
+    ;;
+esac
