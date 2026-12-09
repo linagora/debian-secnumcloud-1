@@ -426,10 +426,13 @@ vm-create mode="firstboot":
     if [[ "{{mode}}" == no-firstboot ]]; then
         creds+=("system.hostname={{fb_hostname}}" "firstboot.locale={{fb_locale}}"
                 "firstboot.keymap={{fb_keymap}}" "firstboot.timezone={{fb_timezone}}")
-        # desktop : systemd-homed-firstboot demande un compte à l'écran et bloque console et SSH.
+        # Assistants qui attendent une réponse à l'écran et bloquent le démarrage :
+        #   systemd-homed-firstboot (desktop) : création d'un compte, bloque console et SSH
+        #   systemd-cryptenroll-firstboot (initrd, /var chiffré) : clé de récupération de /var
         # Drop-in passé en credential (base64, plusieurs lignes) : l'assistant ne fait rien
         dropin=$(printf '[Service]\nExecStart=\nExecStart=true\n' | base64 -w0)
-        creds+=("binary:systemd.unit-dropin.systemd-homed-firstboot.service=$dropin")
+        creds+=("binary:systemd.unit-dropin.systemd-homed-firstboot.service=$dropin"
+                "binary:systemd.unit-dropin.systemd-cryptenroll-firstboot.service=$dropin")
     fi
     sysinfo="type=smbios"
     # Préfixe "binary:" : valeur en base64, transmise par io.systemd.credential.binary:
