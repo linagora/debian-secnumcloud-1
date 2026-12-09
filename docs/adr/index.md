@@ -28,3 +28,4 @@ An ADR is never deleted: if it is replaced, its status becomes **Superseded by A
 | [0009](0009-bundles-sysext-sysupdate-features.md) | Bundles as system extensions downloaded through sysupdate features | Proposed |
 | [0010](0010-systemd-from-debian.md) | systemd from Debian, without the systemd OBS repository | Proposed |
 | [0011](0011-tpm2-pcr-policy.md) | TPM2 policy for /var and /home: PCR 7 and signed PCR 11 | Proposed |
+| [0013](0013-ipe-policy-delivery.md) | IPE policy: root allowed by its hash, policy generated at build | Proposed |

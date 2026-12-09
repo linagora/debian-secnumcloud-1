@@ -62,11 +62,13 @@ nav = [
             "adr/0009-bundles-sysext-sysupdate-features.md",
             "adr/0010-systemd-from-debian.md",
             "adr/0011-tpm2-pcr-policy.md",
+            "adr/0013-ipe-policy-delivery.md",
         ] },
     ] },
     { "R&D journal" = [
         "rd-journal/index.md",
         "rd-journal/template.md",
+        "rd-journal/2026-12-09-ipe-manual-policy.md",
     ] },
 ]
 
