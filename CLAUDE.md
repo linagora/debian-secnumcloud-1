@@ -15,6 +15,7 @@ Documentation site: <https://linagora.github.io/debian-secnumcloud-1/>, built fr
 | `mkosi.images/core/` | base tree shared by every image (packages, `mkosi.extra/`, finalize scripts) |
 | `extension.conf`, `mkosi.images/<bundle>/` | bundles (sysext / confext) built on core; `devel`: debugging tools |
 | `mkosi.images/core/mkosi.profiles/`, `mkosi.profiles/` | mkosi profiles (`cloudimg`, `baremetal`, `desktop`, `dev`, `test`) |
+| `mkosi.networkd/` | `systemd-networkd` tree (`80-ethernet.network`, preset) added by `cloudimg` and `baremetal`; `desktop` uses NetworkManager |
 | `mkosi.repart/` | partitions of the built image (ESP, root, verity) |
 | `mkosi.images/core/mkosi.extra/usr/lib/repart.d/` | partitions created at first boot (empty second root slot, `/var`) |
 | `mkosi.images/core/mkosi.extra/usr/lib/repart.sysinstall.d/`, `.../ccbdos/repart/` | installer schemes: `standard`, `home-separe` (copies of `repart.d/`, keep identical) |
@@ -45,7 +46,9 @@ just gpgkey [srv]                    # dev GPG key signing SHA256SUMS (srv: copy
 just tls [srv]                       # dev CA and certificate of serve-updates (srv: copy the CA)
 just dev-setup                       # create the missing dev keys (verity, GPG, dev CA)
 just serve-updates                   # local HTTPS update server: https://192.168.122.1:8443/
-just test                            # autopkgtest on the last baremetal,test build (docs/development/tests.md)
+just test                            # autopkgtest on the last desktop,test build (docs/development/tests.md)
+just test-keep                       # keep that build as version N for the ab-update test
+just test-all                        # build N and N+1, run every test (local only, not srv)
 ```
 
 The update server written into the image comes from `CCBD_UPDATE_URL` in `.env`
@@ -120,7 +123,7 @@ Applies to everything written for this repository: issues, PRs, commits, comment
 
 ## Vocabulary
 
-- **profile**: an mkosi profile only (`cloudimg`, `baremetal`, `desktop`: target, exactly one; `dev`, `test`: options; `test` is for `just test` only, with `baremetal`, never delivered).
+- **profile**: an mkosi profile only (`cloudimg`, `baremetal`, `desktop`: target, exactly one; `dev`, `test`: options; `test` is for `just test` only, with `desktop`, never delivered).
 - **bundle**: a system or configuration extension (sysext / confext) grouping tools for one use.
 - **core**: the base tree in `mkosi.images/core/`, shared by every image.
 

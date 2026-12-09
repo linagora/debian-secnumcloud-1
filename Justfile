@@ -13,7 +13,9 @@
 #   just tls [srv]                   CA de dev et certificat de serve-updates (srv : copie la CA sur le serveur)
 #   just dev-setup                   crée les clés de dev manquantes (verity, GPG, CA de dev)
 #   just serve-updates               serveur de mise à jour local : https://192.168.122.1:8443/
-#   just test                        tests autopkgtest sur le dernier build 'baremetal,test'
+#   just test                        tests autopkgtest sur le dernier build 'desktop,test'
+#   just test-keep                   garde ce build comme version N : le build suivant sert de N+1 à ab-update
+#   just test-all                    construit N et N+1 puis lance tous les tests, en local uniquement (pas srv)
 # !! 'just build srv' = profil 'srv' (inexistant) : toujours donner le profil avant le lieu.
 #
 # Profils mkosi (mkosi.profiles/), séparés par ',' : une cible obligatoire, puis des options
@@ -23,8 +25,8 @@
 #     desktop     poste d'administration : noyau linux-image-amd64 + bureau GNOME (GDM)
 #   Options :
 #     dev         initrd de débogage : console d'urgence en bash, sans sulogin (jamais en production)
-#     test        compte de test pour 'just test' (jamais livré, avec baremetal, sans dev)
-#   Exemples : cloudimg | cloudimg,dev | baremetal | baremetal,dev | baremetal,test | desktop | desktop,dev
+#     test        compte de test pour 'just test' (jamais livré, avec desktop, sans dev)
+#   Exemples : cloudimg | cloudimg,dev | baremetal | baremetal,dev | desktop | desktop,dev | desktop,test
 #
 # Réglages propres à chacun : variables d'environnement, ou fichier .env local (ignoré par git)
 #   CCBD_PROFILE=cloudimg             profils par défaut de 'just build'
@@ -315,9 +317,18 @@ vm-create mode="firstboot":
     if [[ "{{mode}}" == no-firstboot ]]; then
         creds+=("system.hostname={{fb_hostname}}" "firstboot.locale={{fb_locale}}"
                 "firstboot.keymap={{fb_keymap}}" "firstboot.timezone={{fb_timezone}}")
+        # desktop : systemd-homed-firstboot demande un compte à l'écran et bloque console et SSH.
+        # Drop-in passé en credential (base64, plusieurs lignes) : l'assistant ne fait rien
+        dropin=$(printf '[Service]\nExecStart=\nExecStart=true\n' | base64 -w0)
+        creds+=("binary:systemd.unit-dropin.systemd-homed-firstboot.service=$dropin")
     fi
     sysinfo="type=smbios"
-    for i in "${!creds[@]}"; do sysinfo+=",oemStrings.entry$i=io.systemd.credential:${creds[$i]}"; done
+    # Préfixe "binary:" : valeur en base64, transmise par io.systemd.credential.binary:
+    for i in "${!creds[@]}"; do
+        c=${creds[$i]}
+        if [[ $c == binary:* ]]; then sysinfo+=",oemStrings.entry$i=io.systemd.credential.binary:${c#binary:}"
+        else sysinfo+=",oemStrings.entry$i=io.systemd.credential:$c"; fi
+    done
     virt-install {{virsh_c}} \
         --import \
         --name {{vm_name}} \
@@ -387,16 +398,47 @@ vm-destroy:
 
 # --- Tests -----------------------------------------------------------------
 
-# Lance les tests autopkgtest sur le dernier build 'baremetal,test'
+# Garde le dernier build test comme version N (test-previous/), avant de construire N+1
+[group('test')]
+test-keep:
+    rm -rf test-previous
+    mkdir test-previous
+    cp -a {{out}}/CCBDos-test_* {{out}}/devel {{out}}/SHA256SUMS* test-previous/
+    cp mkosi.version test-previous/mkosi.version
+
+# En local uniquement, pas sur srv : les builds passent par Docker et les tests démarrent une VM avec /dev/kvm.
+# test-previous/ est supprimé à la fin, pour que 'just test' reprenne ensuite le dernier build
+
+# Tous les tests, ab-update compris (deux builds 'desktop,test') : en local uniquement
+[group('test')]
+test-all:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    trap 'rm -rf test-previous' EXIT
+    just build desktop,test docker
+    just test-keep
+    just build desktop,test docker
+    just test
+
+# Lance les tests autopkgtest sur le dernier build 'desktop,test'
 [group('test')]
 test:
     #!/usr/bin/env bash
     set -euo pipefail
-    img="{{out}}/CCBDos-test_$(cat mkosi.version 2>/dev/null || true)_x86-64.raw.zst"
-    [[ -f "$img" ]] || { echo "Aucune image test dans {{out}} : lancer 'just build baremetal,test'" >&2; exit 1; }
+    version=$(cat mkosi.version 2>/dev/null || true)
+    current={{out}}
+    next=
+    # Version gardée par test-keep et différente du dernier build : elle est testée, le dernier build sert de N+1
+    if [[ -f test-previous/mkosi.version && $(cat test-previous/mkosi.version) != "$version" ]]; then
+        version=$(cat test-previous/mkosi.version)
+        current=test-previous
+        next={{out}}
+    fi
+    img="$current/CCBDos-test_${version}_x86-64.raw.zst"
+    [[ -f "$img" ]] || { echo "Aucune image test dans $current : lancer 'just build desktop,test'" >&2; exit 1; }
     # autopkgtest échange avec la VM par un dossier partagé en 9p, absent du noyau cloud : refusé avant de démarrer
     if grep -aq -- '-cloud-amd64' "${img%.raw.zst}.efi"; then
-        echo "Image cloudimg : autopkgtest a besoin du 9p, absent du noyau cloud. Les tests ne fonctionnent qu'avec baremetal : lancer 'just build baremetal,test'" >&2
+        echo "Image cloudimg : autopkgtest a besoin du 9p, absent du noyau cloud. Lancer 'just build desktop,test'" >&2
         exit 1
     fi
     for cmd in autopkgtest qemu-system-x86_64 qemu-img swtpm zstd; do
@@ -410,4 +452,4 @@ test:
     rm -f {{vm_dir}}/ccbdos-test.raw
     # Espace libre pour /var, créé au premier démarrage (comme dans vm-create)
     qemu-img resize {{vm_dir}}/ccbdos-test.qcow2 {{vm_disk}}
-    tests/autopkgtest/autopkgtest.sh {{vm_dir}}/ccbdos-test.qcow2
+    tests/autopkgtest/autopkgtest.sh {{vm_dir}}/ccbdos-test.qcow2 "$current" $next

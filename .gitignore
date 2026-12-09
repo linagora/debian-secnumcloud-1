@@ -17,6 +17,7 @@ mkosi.gnupg/
 
 # Artefact de build
 mkosi.output/
+test-previous/
 mkosi.cache/
 mkosi.tools/
 mkosi.tools.manifest

@@ -139,8 +139,10 @@ The dpkg database is on the verified root, in `/usr/lib/sysimage/dpkg`. `/var/li
 
 `dev` and `test` weaken the image on purpose and must never be delivered:
 
-- `dev`: root shell without password on the consoles, emergency and rescue shells without `sulogin` in the initrd;
-- `test`: root shell on the `hvc1` virtio console and an account with a known password, for the autopkgtest bench ([Tests](../development/tests.md)).
+- `dev`: root shell without password on the consoles, emergency and rescue shells without `sulogin` in the initrd, trust in the dev CA of `just serve-updates`;
+- `test`: root shell on the `hvc1` virtio console and an account with a known password, for the autopkgtest bench.
+
+Content of both profiles: [Build](../getting-started/build.md#options).
 
 ## Known gaps
 
