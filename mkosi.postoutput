@@ -4,5 +4,8 @@
 
 set -eu -o pipefail
 
+# Politique IPE signée, ajoutée à l'ESP et à SHA256SUMS (avant publish-sysupdate qui le publie)
+publish-ipe
+
 # SHA256SUMS et SHA256SUMS.gpg des transferts racine et UKI
 publish-sysupdate

@@ -1,0 +1,15 @@
+# Politique IPE chargée avant sysinit.target. Requise par boot-complete.target : en cas
+# d'échec, la version n'est pas marquée bonne et systemd-boot revient à la précédente.
+
+[Unit]
+Description=Load the IPE policy of the booted version
+Documentation=https://docs.kernel.org/admin-guide/LSM/ipe.html
+DefaultDependencies=no
+After=local-fs.target
+Before=sysinit.target boot-complete.target
+RequiresMountsFor=/boot
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/lib/ccbdos/ipe-load

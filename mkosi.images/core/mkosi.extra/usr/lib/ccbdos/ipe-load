@@ -1,0 +1,16 @@
+#!/bin/sh
+# Charge la politique IPE de la version démarrée, posée sur l'ESP par le build ou par sysupdate
+# (docs/adr/0013-ipe-policy-delivery.md). Lancé par ipe-policy.service.
+
+set -eu
+
+. /usr/lib/os-release
+policy="/boot/ipe/${IMAGE_ID}_${IMAGE_VERSION}.ipe.p7s"
+roothash="$(tr ' ' '\n' </proc/cmdline | sed -n 's/^roothash=//p')"
+
+# Une politique d'une autre version bloquerait toute la racine
+grep -aq "dmverity_roothash=sha256:$roothash" "$policy" \
+    || { echo "$policy : absente, ou ne porte pas roothash=$roothash" >&2; exit 1; }
+
+cat "$policy" >/sys/kernel/security/ipe/new_policy
+printf 1 >/sys/kernel/security/ipe/policies/ccbdos/active

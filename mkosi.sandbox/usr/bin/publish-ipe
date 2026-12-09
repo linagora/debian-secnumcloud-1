@@ -1,0 +1,44 @@
+#!/bin/bash
+# Politique IPE de l'image (docs/adr/0013-ipe-policy-delivery.md) : seuls l'initrd, la racine
+# (par son hash) et les extensions signées s'exécutent. Le hash n'est connu qu'après le build,
+# d'où ce script : génère la politique, la signe avec mkosi.key, la copie dans /ipe/ de l'ESP
+# de l'image disque, puis refait SHA256SUMS et sa signature. Lancé par mkosi.postoutput.
+
+set -eu -o pipefail
+
+[[ "$(jq -r .Format "$MKOSI_CONFIG")" == disk ]] || exit 0
+
+OUTPUT="$(jq -r .Output "$MKOSI_CONFIG")"
+cd "$OUTPUTDIR"
+roothash="$(cat "$OUTPUT.roothash")"
+
+policy=(
+    "policy_name=ccbdos policy_version=0.1.0"
+    "DEFAULT action=ALLOW"
+)
+for op in EXECUTE KMODULE FIRMWARE; do
+    policy+=(
+        "DEFAULT op=$op action=DENY"
+        "op=$op boot_verified=TRUE action=ALLOW"
+        "op=$op dmverity_roothash=sha256:$roothash action=ALLOW"
+        "op=$op dmverity_signature=TRUE action=ALLOW"
+    )
+done
+printf '%s\n' "${policy[@]}" |
+    openssl smime -sign -signer "$SRCDIR/mkosi.crt" -inkey "$SRCDIR/mkosi.key" \
+        -noattr -nodetach -binary -outform der -out "$OUTPUT.ipe.p7s"
+
+# Copie dans l'ESP : mkosi formate l'ESP sans script entre la racine et l'ESP.
+# Nom sur l'ESP : <IMAGE_ID>_<IMAGE_VERSION> de os-release, lu par ipe-load (Output= change selon le profil)
+esp_name="$(jq -r '.ImageId + "_" + .ImageVersion' "$MKOSI_CONFIG").ipe.p7s"
+zstd -dq "$OUTPUT.raw.zst" -o "$OUTPUT.raw"
+start="$(partx -g -r -o START,TYPE "$OUTPUT.raw" | awk 'tolower($2) == "c12a7328-f81f-11d2-ba4b-00a0c93ec93b" { print $1 * 512 }')"
+mmd -i "$OUTPUT.raw@@$start" ::/ipe
+mcopy -i "$OUTPUT.raw@@$start" "$OUTPUT.ipe.p7s" "::/ipe/$esp_name"
+zstd -qf -T0 --rm "$OUTPUT.raw" -o "$OUTPUT.raw.zst"
+
+# .raw.zst a changé et la politique s'ajoute : SHA256SUMS refait, puis signé comme par mkosi
+mapfile -t files < <(sed 's/^[0-9a-f]* \*//' "$OUTPUT.SHA256SUMS")
+sha256sum --binary "${files[@]}" "$OUTPUT.ipe.p7s" >"$OUTPUT.SHA256SUMS"
+gpg --homedir "$SRCDIR/mkosi.gnupg" --batch --yes --pinentry-mode loopback \
+    --detach-sign --output "$OUTPUT.SHA256SUMS.gpg" "$OUTPUT.SHA256SUMS"

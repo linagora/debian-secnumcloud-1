@@ -1,0 +1,17 @@
+# Politique IPE : elle porte le hash de sa racine, comme l'UKI (docs/adr/0013-ipe-policy-delivery.md)
+[Transfer]
+ProtectVersion=%A
+Verify=yes
+
+[Source]
+Type=url-file
+Path=@UPDATE_URL@
+MatchPattern=%M_@v_%a.ipe.p7s
+
+[Target]
+Type=regular-file
+Path=/ipe
+PathRelativeTo=boot
+MatchPattern=%M_@v.ipe.p7s
+Mode=0644
+InstancesMax=2
