@@ -21,6 +21,7 @@ nav = [
     { "Getting started" = [
         "getting-started/index.md",
         "getting-started/project-structure.md",
+        "getting-started/image-contents.md",
         "getting-started/build.md",
         "getting-started/vm.md",
         "getting-started/update-servers.md",

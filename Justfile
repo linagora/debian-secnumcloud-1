@@ -6,6 +6,7 @@
 #   just build cloudimg,dev          cloudimg + profil dev, en local
 #   just build baremetal srv         baremetal, sur le serveur
 #   just fetch                       récupère dans mkosi.output le dernier build du serveur
+#   just packages [cible]            page de doc des paquets, depuis le dernier build (cible : desktop par défaut)
 #   just clean [srv]                 remise à zéro : sorties, cache et outillage mkosi
 #   just shell [srv]                 shell de débogage (conteneur de build ou serveur)
 #   just vm-create [no-firstboot]    VM depuis le dernier build de mkosi.output
@@ -254,6 +255,16 @@ fetch:
         "{{remote}}:{{rdir}}/{{out}}/" {{out}}/
     echo "$v" > mkosi.version
     ls -lsh {{out}}/
+
+# Génère docs/getting-started/image-contents.md (paquets de l'image et des bundles) depuis le dernier build du profil cible
+[group('build')]
+packages target="desktop":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    # Python de la doc (.venv) s'il existe, sinon celui de la machine
+    py=python3
+    [[ -x .venv/bin/python ]] && py=.venv/bin/python
+    "$py" scripts/package-inventory --profile {{target}}
 
 [private]
 shell-srv:

@@ -24,6 +24,7 @@ Documentation site: <https://linagora.github.io/debian-secnumcloud-1/>, built fr
 | `mkosi.finalize`, `mkosi.sandbox/usr/bin/` | build-time scripts run on the final tree (`/etc` redirections, update server URL and public key) |
 | `mkosi.postoutput` | after the build: `SHA256SUMS` and `SHA256SUMS.gpg` laid out for sysupdate; `dev-build` and `update-url` read by `just deploy` |
 | `Justfile` | every build, VM and cleanup command; its header documents them |
+| `scripts/package-inventory` | `just packages`: generates `docs/getting-started/image-contents.md` from the `*.dpkg-status` files of the last build |
 | `env/Dockerfile` | local build container |
 | `docs/` | Zensical site: guides, security design, ADRs (`docs/adr/`), R&D journal (`docs/rd-journal/`) |
 | `.github/` | CI (docs build), issue and PR templates, `labels.yml` |
@@ -40,6 +41,7 @@ Commands (details in the `Justfile` header):
 ```sh
 just build [profiles] [docker|srv]   # profiles first, then location: just build cloudimg,dev srv
 just fetch                           # copy the last server build into mkosi.output/
+just packages [target]               # regenerate docs/getting-started/image-contents.md from the last build
 just vm-create [no-firstboot]        # VM from the last build in mkosi.output/
 just clean [srv]                     # remove outputs, cache and mkosi tools tree
 just gpgkey [srv]                    # dev GPG key signing SHA256SUMS (srv: copy the local key)

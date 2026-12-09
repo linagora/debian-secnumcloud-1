@@ -9,6 +9,9 @@ adds a configuration extension (confext) named `<bundle>-config`, merged by `sys
 |---|---|
 | `devel` | `curl`, `gdb`, `strace` |
 
+The dependencies of each bundle, and the ones it takes from core, are listed in
+[Image contents](../getting-started/image-contents.md).
+
 ## How a bundle is built
 
 Each bundle has its directory in `mkosi.images/<bundle>/`. Its `mkosi.conf` includes `extension.conf`,

@@ -1,0 +1,369 @@
+#!/usr/bin/env python3
+# Génère docs/getting-started/image-contents.md : paquets de core, de l'image
+# disque (un profil cible) et de chaque bundle, avec leurs dépendances.
+#
+# Sources, après un build :
+# - les listes Packages= des fichiers .conf (paquets demandés explicitement) ;
+# - les bases dpkg copiées par finalize-dpkg dans mkosi.output/ :
+#   core_<v>.dpkg-status, <ImageId>_<v>_<arch>.dpkg-status, <bundle>_<v>.dpkg-status.
+#
+# Usage : scripts/package-inventory [--profile desktop] [--version <v>] [--output <fichier>]
+# Appelé par `just packages`.
+
+import argparse
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+OUT_DIR = ROOT / "mkosi.output"
+DEFAULT_PAGE = ROOT / "docs/getting-started/image-contents.md"
+
+# Profils décrits dans la section « Other profiles » (hors profil cible du build)
+PROFILES = ["cloudimg", "baremetal", "desktop", "dev", "test"]
+
+
+# --- Lecture des .conf -------------------------------------------------------
+
+
+def conf_packages(path):
+    """Paquets de toutes les clés Packages= d'un fichier .conf mkosi."""
+    packages = []
+    in_packages = False
+    for line in path.read_text().splitlines():
+        stripped = line.strip()
+        if re.match(r"^Packages\s*=", line):
+            in_packages = True
+            value = line.split("=", 1)[1].strip()
+            if value:
+                packages += value.split()
+            continue
+        if not in_packages:
+            continue
+        # Une valeur sur plusieurs lignes : lignes indentées, commentaires ignorés
+        if not line[:1].isspace() and stripped:
+            in_packages = False
+            continue
+        if stripped and not stripped.startswith("#"):
+            packages += stripped.split()
+    return packages
+
+
+def layer_packages(files):
+    """{paquet: fichier .conf qui le demande} pour une liste de fichiers."""
+    result = {}
+    for path in files:
+        if path.is_file():
+            for pkg in conf_packages(path):
+                result.setdefault(pkg, path.relative_to(ROOT).as_posix())
+    return result
+
+
+def core_confs():
+    core = ROOT / "mkosi.images/core"
+    return [core / "mkosi.conf", *sorted((core / "mkosi.conf.d").glob("*.conf"))]
+
+
+def profile_confs(profile):
+    """Fichiers d'un profil : (pour core, pour l'image disque)."""
+    return (
+        [ROOT / "mkosi.images/core/mkosi.profiles" / profile / "mkosi.conf"],
+        [ROOT / "mkosi.profiles" / profile / "mkosi.conf"],
+    )
+
+
+def bundles():
+    return sorted(
+        p.name
+        for p in (ROOT / "mkosi.images").iterdir()
+        if p.is_dir() and p.name != "core" and (p / "mkosi.conf").is_file()
+    )
+
+
+# --- Lecture des bases dpkg --------------------------------------------------
+
+
+def read_status(path):
+    """{paquet: champs} des paquets installés d'un fichier status de dpkg."""
+    packages = {}
+    for stanza in path.read_text().split("\n\n"):
+        fields = {}
+        key = None
+        for line in stanza.splitlines():
+            if line[:1].isspace() and key:
+                fields[key] += "\n" + line
+            elif ":" in line:
+                key, value = line.split(":", 1)
+                fields[key] = value.strip()
+        if "Package" in fields and fields.get("Status", "").endswith(" installed"):
+            packages[fields["Package"]] = fields
+    return packages
+
+
+def provides(packages):
+    """{nom virtuel: paquet installé qui le fournit}."""
+    result = {}
+    for name, fields in packages.items():
+        for item in fields.get("Provides", "").split(","):
+            virtual = item.strip().split(" ")[0].split(":")[0]
+            if virtual:
+                result.setdefault(virtual, name)
+    return result
+
+
+def depends(fields, packages, virtuals):
+    """Dépendances directes (Pre-Depends, Depends) résolues en paquets installés.
+    Une alternative « a | b » donne la première installée."""
+    result = []
+    for field in ("Pre-Depends", "Depends"):
+        for group in fields.get(field, "").split(","):
+            for alt in group.split("|"):
+                name = alt.strip().split(" ")[0].split(":")[0]
+                target = name if name in packages else virtuals.get(name)
+                if target:
+                    if target not in result:
+                        result.append(target)
+                    break
+    return result
+
+
+def dependency_graph(packages):
+    virtuals = provides(packages)
+    return {name: depends(fields, packages, virtuals) for name, fields in packages.items()}
+
+
+def closure(roots, graph, stop=frozenset()):
+    """Paquets atteints depuis roots ; on ne descend pas sous un paquet de stop."""
+    seen = []
+    todo = [r for r in roots if r in graph]
+    while todo:
+        name = todo.pop(0)
+        if name in seen:
+            continue
+        seen.append(name)
+        if name not in stop:
+            todo += [d for d in graph[name] if d not in seen]
+    return seen
+
+
+def reverse(graph, among):
+    """{paquet: paquets de among qui en dépendent directement}."""
+    result = {name: [] for name in graph}
+    for name in among:
+        for dep in graph.get(name, []):
+            result[dep].append(name)
+    return result
+
+
+# --- Rendu Markdown ----------------------------------------------------------
+
+
+def size(kib):
+    kib = int(kib or 0)
+    return f"{kib / 1024:.1f} MiB" if kib >= 1024 else f"{kib} KiB"
+
+
+def total(names, packages):
+    return size(sum(int(packages[n].get("Installed-Size", 0)) for n in names))
+
+
+def code_list(names, struck=frozenset()):
+    """Liste de paquets en code ; ceux de struck sont rayés."""
+    return ", ".join(f"<del>`{n}`</del>" if n in struck else f"`{n}`" for n in sorted(names)) or "none"
+
+
+def table(header, rows):
+    lines = ["| " + " | ".join(header) + " |", "|" + "---|" * len(header)]
+    lines += ["| " + " | ".join(row) + " |" for row in rows]
+    return "\n".join(lines)
+
+
+def indent(text):
+    return "\n".join("    " + line if line else "" for line in text.splitlines())
+
+
+def layer_section(packages, graph, names, explicit, base, struck=frozenset()):
+    """Tableaux d'une couche : paquets explicites, puis dépendances (repliées).
+    Dans « Depends on », les paquets de struck (déjà dans core) sont rayés."""
+    rdeps = reverse(graph, names)
+    explicit_rows = []
+    for name in sorted(n for n in names if n in explicit):
+        f = packages[name]
+        explicit_rows.append(
+            [f"`{name}`", f["Version"], size(f.get("Installed-Size")),
+             f"`{explicit[name]}`", code_list(graph[name], struck)]
+        )
+    other = sorted(n for n in names if n not in explicit)
+    other_rows = []
+    for name in other:
+        f = packages[name]
+        if f.get("Essential") == "yes":
+            origin = "essential"
+        elif rdeps[name]:
+            origin = code_list(rdeps[name])
+        else:
+            origin = base
+        other_rows.append(
+            [f"`{name}`", f["Version"], size(f.get("Installed-Size")), origin, code_list(graph[name], struck)]
+        )
+    out = [
+        table(["Package", "Version", "Size", "Set in", "Depends on"], explicit_rows),
+        "",
+        f'??? info "Dependencies ({len(other)} packages, {total(other, packages)})"',
+        "",
+        indent(table(["Package", "Version", "Size", "Required by", "Depends on"], other_rows)),
+    ]
+    return "\n".join(out)
+
+
+def bundle_section(name, bundle_pkgs, core_pkgs, explicit):
+    """Fermeture des dépendances du bundle ; les paquets déjà dans core sont rayés."""
+    graph = dependency_graph(bundle_pkgs)
+    reached = closure(sorted(explicit), graph, stop=frozenset(core_pkgs))
+    added = [n for n in bundle_pkgs if n not in core_pkgs]
+    reached += sorted(n for n in added if n not in reached)
+    rdeps = reverse(graph, reached)
+    rows = []
+    # Paquets explicites, puis ajoutés par le bundle, puis déjà dans core
+    order = sorted(reached, key=lambda n: (n not in explicit, n in core_pkgs, n))
+    for pkg in order:
+        f = bundle_pkgs[pkg]
+        in_core = pkg in core_pkgs
+        label = f"<del>`{pkg}`</del>" if in_core else f"`{pkg}`"
+        if pkg in explicit:
+            origin = "explicit"
+        elif in_core:
+            origin = "in core"
+        else:
+            origin = "dependency of " + code_list(rdeps[pkg])
+        deps = "" if in_core else code_list(graph[pkg])
+        rows.append([label, f["Version"], size(f.get("Installed-Size")), origin, deps])
+    in_core_count = sum(1 for n in reached if n in core_pkgs)
+    return "\n".join([
+        f"### `{name}`",
+        "",
+        f"Set in `mkosi.images/{name}/mkosi.conf`: {code_list(explicit)}.",
+        f"The bundle adds {len(added)} packages ({total(added, bundle_pkgs)}).",
+        f"{in_core_count} of their dependencies are already in core (struck out): "
+        "the bundle does not carry them, and their own dependencies are not listed.",
+        "",
+        table(["Package", "Version", "Size", "Origin", "Depends on"], rows),
+    ])
+
+
+# --- Programme principal -----------------------------------------------------
+
+
+def find_status(pattern):
+    matches = sorted(OUT_DIR.glob(pattern))
+    if len(matches) != 1:
+        sys.exit(f"package-inventory: {len(matches)} fichier(s) {OUT_DIR.name}/{pattern} (1 attendu) : "
+                 "lancer un build avec finalize-dpkg à jour")
+    return matches[0]
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--profile", default="desktop", help="profil cible du build (défaut : desktop)")
+    parser.add_argument("--version", help="version du build (défaut : mkosi.version)")
+    parser.add_argument("--output", type=Path, default=DEFAULT_PAGE)
+    args = parser.parse_args()
+
+    version = args.version or (ROOT / "mkosi.version").read_text().strip()
+    core_pkgs = read_status(find_status(f"core_{version}.dpkg-status"))
+    image_pkgs = read_status(find_status(f"*_{version}_*.dpkg-status"))
+
+    core_extra, image_extra = profile_confs(args.profile)
+    core_explicit = layer_packages(core_confs())
+    image_explicit = layer_packages([ROOT / "mkosi.conf", *image_extra])
+    image_explicit.update(layer_packages(core_extra))
+
+    # Le build doit être celui du profil demandé
+    missing = [p for p in image_explicit if p not in image_pkgs]
+    if missing:
+        sys.exit(f"package-inventory: {code_list(missing)} absents du build {version} : "
+                 f"ce n'est pas un build du profil {args.profile}")
+
+    core_graph = dependency_graph(core_pkgs)
+    image_graph = dependency_graph(image_pkgs)
+    image_added = [n for n in image_pkgs if n not in core_pkgs]
+
+    bundle_data = []
+    for name in bundles():
+        explicit = layer_packages([ROOT / "mkosi.images" / name / "mkosi.conf"])
+        path = OUT_DIR / f"{name}_{version}.dpkg-status"
+        if not path.is_file():
+            sys.exit(f"package-inventory: {path.relative_to(ROOT)} absent")
+        bundle_data.append((name, read_status(path), explicit))
+
+    summary = [
+        ["core", str(len(core_explicit)), str(len(core_pkgs)), total(core_pkgs, core_pkgs)],
+        [f"`{args.profile}` disk image (added to core)", str(len(image_explicit)),
+         str(len(image_added)), total(image_added, image_pkgs)],
+    ]
+    for name, pkgs, explicit in bundle_data:
+        added = [n for n in pkgs if n not in core_pkgs]
+        summary.append([f"`{name}` bundle (added to core)", str(len(explicit)), str(len(added)),
+                        total(added, pkgs)])
+
+    others = []
+    for profile in PROFILES:
+        if profile == args.profile:
+            continue
+        core_extra, image_extra = profile_confs(profile)
+        for where, files in (("core", core_extra), ("disk image", image_extra)):
+            pkgs = layer_packages(files)
+            if pkgs:
+                others.append([f"`{profile}`", where, code_list(pkgs)])
+
+    page = f"""# Image contents
+
+<!-- Generated by `just packages` (scripts/package-inventory). Do not edit by hand. -->
+
+Packages of the `{args.profile}` image and of each bundle, build `{version}`.
+This page is generated from the last build by `just packages`: run it again after changing a `Packages=` list.
+
+No recommended package is installed (`WithRecommends=no`).
+A package is either explicit (listed in a `Packages=` setting) or a hard dependency (`Depends`, `Pre-Depends`) of another one.
+mkosi also installs the essential packages of Debian (`Essential: yes`), which dpkg itself needs.
+The disk image is built on [core](project-structure.md), the base tree shared with the bundles.
+
+| Layer | Explicit | Installed | Installed size |
+|---|---|---|---|
+""" + "\n".join("| " + " | ".join(r) + " |" for r in summary) + f"""
+
+## Core
+
+Base tree shared by the disk image and the bundles (`mkosi.images/core/`).
+
+{layer_section(core_pkgs, core_graph, list(core_pkgs), core_explicit, "base system")}
+
+## Disk image, `{args.profile}` profile
+
+Packages added to core by `mkosi.conf` and the `{args.profile}` profile.
+In "Depends on", the packages struck out are already in core: the disk image takes them from core
+and does not install them again. They are listed in the [Core](#core) section.
+
+{layer_section(image_pkgs, image_graph, image_added, image_explicit, "base system", frozenset(core_pkgs))}
+
+## Other profiles
+
+Packages each other profile adds, from its `Packages=` settings (not built for this page).
+`dev` and `test` are options added to a target and never delivered.
+
+{table(["Profile", "Added to", "Packages"], others)}
+
+## Bundles
+
+A bundle is a system extension built on core, downloaded on demand (see [Extensions](../administration/extensions.md)).
+It only carries what core lacks: each table lists the explicit packages and all their dependencies,
+the ones already in core are struck out.
+
+""" + "\n\n".join(bundle_section(n, p, core_pkgs, e) for n, p, e in bundle_data) + "\n"
+
+    args.output.write_text(page)
+    print(f"{args.output.relative_to(ROOT)} : build {version}, profil {args.profile}")
+
+
+if __name__ == "__main__":
+    main()
