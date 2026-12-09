@@ -52,7 +52,7 @@ The boundary is the signature: what the firmware, `systemd-boot` and systemd acc
 ### Rules
 
 1. The firmware only starts code signed with the project keys (Secure Boot).
-2. The system only mounts a root partition whose dm-verity root hash is signed.
+2. The system only mounts a root partition whose dm-verity root hash is in the signed UKI (`roothash=`).
 3. The system is read-only: `/usr` and `/etc` cannot be changed on the workstation, even by root.
 4. The only writable area is `/var`. It holds data and state, never code that is run at boot.
 5. The image holds no secret and no identifier specific to a machine.
@@ -70,7 +70,7 @@ The boundary is the signature: what the firmware, `systemd-boot` and systemd acc
 | 5 | Per-machine identity | Two workstations never share keys or identifiers | Done |
 | 6 | LUKS2 with TPM2 and recovery key, see [Data at rest](#data-at-rest) | Thief reading the disk | Decided ([ADR-0008](../adr/0008-encryption-scope.md)), not implemented (KEY-01) |
 | 7 | systemd-homed, FIDO2 | Thief reading the home directory; stolen password | Planned (AUT-01, FID-02) |
-| 8 | Signed extensions, IPE | Local attacker running or installing code | Planned (EXT-01, SEC-03) |
+| 8 | Signed extensions, [IPE](ipe.md) | Local attacker running or installing code | IPE policy loaded, audit mode (SEC-03) |
 
 - `/var` is a LUKS2 volume. The initrd opens it with the TPM2 (`/etc/crypttab` of the initrd) and mounts it (`systemd.mount-extra=/dev/mapper/var:/var:ext4:x-initrd.mount`), so the links to `/var/etc` work from the very start of the system.
 - `/root` is a bind mount of `/var/roothome`. `/home` is a bind mount of `/var/home`, or a dedicated partition with the separate home scheme (see [Partition schemes](../installation/partition-schemes.md)).
@@ -99,7 +99,7 @@ The first four partitions are produced by the build (`mkosi.repart/`). `systemd-
 
 | Volume | Encrypted | Unlocked by |
 |---|---|---|
-| ESP | No | Read by the firmware; the UKI it holds is signed |
+| ESP | No | Read by the firmware; the UKI and the IPE policy it holds are signed |
 | Root A and B, verity, signature | No: public image, no secret | Checked by dm-verity |
 | `/var` | LUKS2 | TPM2 in the initrd, without input; recovery key as fallback |
 | `/home` (`home-separe` scheme) | LUKS2 | Same as `/var` |
@@ -145,5 +145,5 @@ The dpkg database is on the verified root, in `/usr/lib/sysimage/dpkg`. `/var/li
 - **No disk encryption.** `/var`, with `/home`, the SSH host key and the writable `/etc` entries, can be read or changed offline. The scope is decided ([Data at rest](#data-at-rest)), the implementation is KEY-01.
 - **TPM 2.0 not used yet.** It is present and usable (`systemd-analyze has-tpm2`), but nothing is sealed to it.
 - **Development keys only.** Each developer generates their own key (`just genkey`); there is no production key nor key management process (see [Key management](../administration/keys.md)).
-- **No IPE policy.** Any code reachable from `/var` or `/tmp` can run. Covered by SEC-03.
+- **IPE in audit mode.** Code from `/var` or `/tmp` is logged but still runs, and root can switch IPE off. Covered by SEC-03 ([IPE](ipe.md)).
 - **A/B updates not tested end to end.** `systemd-sysupdate` downloads the root partitions and the UKI, and checks them against a signed `SHA256SUMS`, but a full update has not been tested yet.
