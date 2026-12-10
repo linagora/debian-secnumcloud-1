@@ -65,6 +65,7 @@ nav = [
             "adr/0010-systemd-from-debian.md",
             "adr/0011-tpm2-pcr-policy.md",
             "adr/0012-update-server-release-keys.md",
+            "adr/0014-bundle-writable-etc-confext.md",
         ] },
     ] },
     { "R&D journal" = [
