@@ -73,7 +73,7 @@ The boundary is the signature: what the firmware, `systemd-boot` and systemd acc
 | 7 | systemd-homed, FIDO2 | Thief reading the home directory; stolen password | Planned (AUT-01, FID-02) |
 | 8 | Signed extensions, IPE | Local attacker running or installing code | Planned (EXT-01, SEC-03) |
 
-- `/var` is a LUKS2 volume. The initrd opens it with the TPM2 (`/etc/crypttab` of the initrd) and mounts it (`systemd.mount-extra=/dev/mapper/var:/var:ext4:x-initrd.mount`), so the links to `/var/etc` work from the very start of the system.
+- `/var` is a LUKS2 volume. The initrd opens it with the TPM2 (`/etc/crypttab` of the initrd) and mounts it (`x-initrd.mount` entry in the `/etc/fstab` of the root, [ADR-0013](../adr/0013-var-mount-in-fstab.md)), so the links to `/var/etc` work from the very start of the system.
 - `/root` is a bind mount of `/var/roothome`. `/home` is a bind mount of `/var/home`, or a dedicated partition with the separate home scheme (see [Partition schemes](../installation/partition-schemes.md)).
 - The system journal is persistent and limited to 1 GB.
 - The partition is declared with `FactoryReset=yes`. A factory reset erases it and recreates it empty at the next boot, which brings the machine back to the state of the image.

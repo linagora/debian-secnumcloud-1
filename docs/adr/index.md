@@ -29,5 +29,6 @@ An ADR is never deleted: if it is replaced, its status becomes **Superseded by A
 | [0010](0010-systemd-from-debian.md) | systemd from Debian, without the systemd OBS repository | Proposed |
 | [0011](0011-tpm2-pcr-policy.md) | TPM2 policy for /var and /home: PCR 7 and signed PCR 11 | Proposed |
 | [0012](0012-update-server-release-keys.md) | Project update server and release keys | Proposed |
+| [0013](0013-var-mount-in-fstab.md) | /var and /root mounted from the root /etc/fstab | Proposed |
 | [0014](0014-bundle-writable-etc-confext.md) | Writable /etc entries of a bundle, through its confext | Proposed |
 | [0015](0015-bundle-system-users-userdb.md) | System users of a bundle as userdb records | Proposed |
