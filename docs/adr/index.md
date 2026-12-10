@@ -31,4 +31,5 @@ An ADR is never deleted: if it is replaced, its status becomes **Superseded by A
 | [0012](0012-update-server-release-keys.md) | Project update server and release keys | Proposed |
 | [0013](0013-var-mount-in-fstab.md) | /var and /root mounted from the root /etc/fstab | Proposed |
 | [0014](0014-bundle-writable-etc-confext.md) | Writable /etc entries of a bundle, through its confext | Proposed |
+| [0014](0014-usb-installer-uki-profiles.md) | USB installer drive with live and install UKI profiles | Proposed |
 | [0015](0015-bundle-system-users-userdb.md) | System users of a bundle as userdb records | Proposed |
