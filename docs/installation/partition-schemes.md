@@ -13,11 +13,13 @@ The installer writes the image to a disk with one of two schemes. Both keep the 
 
 | Directory | Used by | Content |
 |---|---|---|
-| `/usr/lib/repart.d/` | First boot of the raw image (`just vm-create`) | ESP, root A and B, verity, `/var` |
+| `/usr/lib/repart.d/` | First boot, of the raw image (`just vm-create`) or of a disk written by `systemd-sysinstall` | ESP, root A and B, verity, `/var` |
 | `/usr/lib/repart.sysinstall.d/` | `systemd-sysinstall` by default: the `standard` scheme | ESP, root A and B, verity, `/var` |
 | `/usr/lib/ccbdos/repart/home-separe/` | `systemd-sysinstall --definitions=` | ESP, root A and B, verity (symbolic links), `/var`, `/home` |
 
 In the repository, these directories are under `mkosi.images/core/mkosi.extra/usr/lib/`.
+
+`systemd-sysinstall` creates only the ESP and root A. The first boot adds root B and `/var` (and `/home`), as for a raw image. The ESP is created empty (`00-esp.conf` has no `CopyFiles=`): `bootctl` installs the boot loader and the UKI in it.
 
 !!! warning
     `repart.d/` and `repart.sysinstall.d/` hold identical copies of `00-esp.conf`, `10-root-verity-sig.conf`, `11-root-verity.conf`, `12-root.conf`, `20-root-verity-sig.conf`, `21-root-verity.conf`, `22-root.conf` and `40-var.conf`. `systemd-repart` reads one directory only, and the first boot must not change. A change to one copy must be made in the other, otherwise the installer and the first boot create different partition tables. The size of the root partition is also set in `mkosi.repart/12-root.conf`.

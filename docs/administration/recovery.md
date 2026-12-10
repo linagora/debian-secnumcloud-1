@@ -9,6 +9,13 @@ several command lines, and systemd-boot shows one entry per profile. The profile
 |---|---|---|
 | `Reset System to Factory Defaults [CAUTION!]` | `factory-reset` | `systemd.factory_reset=1` |
 | `Boot into Emergency Mode` | `emergency` | `systemd.unit=emergency.target` |
+| `Live System` | `live` (`desktop`, `baremetal`) | root shell, `/var` in memory ([Installation](../installation/index.md)) |
+| `Install CCBDos` | `install` (`desktop`, `baremetal`) | `systemd.unit=system-install.target` ([Installation](../installation/index.md)) |
+
+!!! warning
+    `Live System` and `Install CCBDos` are also in the menu of an installed workstation, because it runs the UKI of
+    the installer drive. Someone at the console gets a root shell without password, or can erase the disk. `/var`
+    stays locked: the TPM2 releases nothing to these profiles ([ADR-0014](../adr/0014-usb-installer-uki-profiles.md)).
 
 To show the menu in a VM, open its screen (`just vm-gui`) and press a key during the boot. On the
 machine, `bootctl list` shows the entries and `bootctl set-oneshot <id>` selects one for the next boot only.
