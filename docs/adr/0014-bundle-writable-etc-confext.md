@@ -45,7 +45,9 @@ confext in the same sysupdate feature.
 
 - The confext holds only the links: the other files of the packages in `/etc` are dropped, as from a
   sysext, so that a bundle never hides a file of the root `/etc`.
-- The build fails if a package of a bundle writes to `/etc` without a redirection.
+- The build fails if a package of a bundle writes to `/etc` without a redirection, adds a system user, or
+  adds a file to `/etc` that is neither redirected nor listed in `etc-drop.conf` (accepted loss, with its
+  reason). A dropped file never breaks a bundle on the workstation without notice.
 - `/var/etc/<x>` is owned by root: a service running as another user needs a `z` line in tmpfiles.
 - Disabling a bundle keeps its files in `/var/etc`, as `apt remove` keeps configuration files: they are
   no longer linked from `/etc` and are found again if the bundle is enabled again. Removing them is a

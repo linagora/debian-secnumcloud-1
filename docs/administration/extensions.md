@@ -42,6 +42,19 @@ writes is listed by a `C! /var/etc/<entry>` line in
 - fails, through `finalize-tmpfiles-etc`, if a package of the bundle creates something in `/etc` without
   a redirection.
 
+The other files that the packages add to `/etc` are lost on the workstation. The build fails rather than
+ship a bundle that breaks there:
+
+- a package adds a system user or group (`/etc/passwd`, `/etc/group`): not supported, remove the package;
+- a package adds a file to `/etc` that core does not have, and the file is neither redirected nor listed in
+  `mkosi.images/<bundle>/etc-drop.conf`. The error gives the line to add. A link of
+  `update-alternatives` (`/etc/alternatives/<x>`) leaves the command broken. A unit enabled by the
+  package scripts (`/etc/systemd/system/*.wants/`) does not start: enable it with a link under
+  `usr/lib/systemd/system/` in `mkosi.extra/` of the bundle.
+
+`etc-drop.conf` lists the accepted losses, one path relative to `/etc` per line, with the reason in a
+comment. A directory covers its contents.
+
 `systemd-confext` merges the confext over `/etc` with a read-only overlay, so the links appear in `/etc`.
 At boot, `systemd-tmpfiles` copies the default contents to `/var/etc/<entry>` if it is missing. The copy is
 owned by root: a service running as another user needs a `z /var/etc/<entry>` line that sets the owner.
