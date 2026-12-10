@@ -13,6 +13,7 @@
 #   just burn /dev/sdX               écrit le dernier build sur une clé USB (mkosi burn), clé d'installation
 #   just vm-usb                      VM démarrée sur une clé USB émulée, disque interne vierge (installation)
 #   just vm-gui [nom]                écran d'une VM (défaut os-ccbdos ; os-ccbdos-usb pour vm-usb), idem vm-console
+#   just vm-destroy [nom]            supprime une VM, ses variables EFI, son TPM et ses disques
 #   just gpgkey [srv]                clé GPG de dev qui signe SHA256SUMS (srv : copie la clé locale)
 #   just tls [srv]                   CA de dev et certificat de serve-updates (srv : copie la CA sur le serveur)
 #   just dev-setup                   crée les clés de dev manquantes (verity, GPG, CA de dev)
@@ -243,8 +244,8 @@ build-srv profiles: sync
     mkdir -p logs
     ssh {{remote}} 'cd {{rdir}} && rm -rf {{out}} && mkdir {{out}} && GNUPGHOME="$PWD/mkosi.gnupg" UPDATE_URL="{{update_url}}" UPDATE_KEYS=. mkosi --profile={{profiles}} -B -ff build' 2>&1 | tee "logs/{{stamp}}_build-srv.log"
 
-# Télécharge le dernier build serveur : image, partitions et UKI (compressées par mkosi), SHA256SUMS et sa signature,
-# puis décompresse l'image disque pour just burn et just vm-usb
+# L'image disque est ensuite décompressée pour just burn et just vm-usb
+# Télécharge le dernier build serveur : image, partitions et UKI (compressées par mkosi), SHA256SUMS et sa signature
 [group('build')]
 fetch:
     #!/usr/bin/env bash
@@ -544,12 +545,8 @@ vm-usb: docker-image
     img="{{out}}/CCBDos_$(cat mkosi.version 2>/dev/null || true)_x86-64.raw"
     [[ -f "$img" ]] || { echo "Aucune image brute ($img) : lancer 'just build desktop' ou 'just fetch'" >&2; exit 1; }
     name={{vm_name}}-usb
-    if virsh {{virsh_c}} dominfo "$name" &>/dev/null; then
-        virsh {{virsh_c}} destroy "$name" &>/dev/null || true
-        virsh {{virsh_c}} undefine "$name" --nvram --tpm
-    fi
+    just vm-destroy "$name"
     mkdir -p {{vm_dir}}
-    rm -f {{vm_dir}}/$name.raw {{vm_dir}}/$name-disk.raw
     # Clé et disque interne : fichiers creux. systemd-repart écrit dans un fichier comme dans un disque
     truncate -s {{vm_usb}} {{vm_dir}}/$name.raw
     truncate -s {{vm_disk}} {{vm_dir}}/$name-disk.raw
@@ -575,18 +572,19 @@ vm-usb: docker-image
     echo "Console série : virsh {{virsh_c}} console $name"
     just vm-gui "$name"
 
-# Arrête et supprime la VM (définition, variables EFI, état du TPM émulé et disque dans ~/.vm)
+# name : os-ccbdos par défaut, os-ccbdos-usb pour la VM de vm-usb (clé et disque interne)
+# Arrête et supprime la VM (définition, variables EFI, état du TPM émulé et disques dans ~/.vm)
 [group('vm')]
-vm-destroy:
+vm-destroy name=vm_name:
     #!/usr/bin/env bash
     set -euo pipefail
-    if virsh {{virsh_c}} dominfo {{vm_name}} &>/dev/null; then
-        virsh {{virsh_c}} destroy {{vm_name}} &>/dev/null || true
+    if virsh {{virsh_c}} dominfo {{name}} &>/dev/null; then
+        virsh {{virsh_c}} destroy {{name}} &>/dev/null || true
         # --nvram : clés secure boot enrôlées effacées, le firmware repart en mode setup
         # --tpm   : état swtpm effacé, le TPM repart vierge
-        virsh {{virsh_c}} undefine {{vm_name}} --nvram --tpm
+        virsh {{virsh_c}} undefine {{name}} --nvram --tpm
     fi
-    rm -f {{vm_dir}}/{{vm_name}}.raw
+    rm -f {{vm_dir}}/{{name}}.raw {{vm_dir}}/{{name}}-disk.raw
 
 # --- Tests -----------------------------------------------------------------
 

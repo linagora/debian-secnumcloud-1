@@ -90,7 +90,7 @@ virt-xml --connect=qemu:///system os-ccbdos-usb --remove-device --disk path=$HOM
 virsh --connect=qemu:///system domblklist os-ccbdos-usb
 ```
 
-Only `vda` is left. Then reboot from the installer, and follow the first boot with `just vm-gui os-ccbdos-usb`.
+Only `vda` is left. Then reboot from the installer, and follow the first boot with `just vm-gui os-ccbdos-usb`. `just vm-destroy os-ccbdos-usb` deletes the VM and its two disks.
 
 ## Limits
 

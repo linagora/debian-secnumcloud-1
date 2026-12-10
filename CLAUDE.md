@@ -48,6 +48,7 @@ just vm-create [no-firstboot]        # VM from the last build in mkosi.output/
 just burn /dev/sdX                   # write the last build to a USB drive (installer)
 just vm-usb                          # VM os-ccbdos-usb: emulated USB drive and blank disk, to test the installer
 just vm-gui [name], vm-console [name] # screen or serial console of a VM (default os-ccbdos)
+just vm-destroy [name]               # delete a VM, its UEFI variables, TPM state and disks
 just clean [srv]                     # remove outputs, cache and mkosi tools tree
 just gpgkey [srv]                    # dev GPG key signing SHA256SUMS (srv: copy the local key)
 just tls [srv]                       # dev CA and certificate of serve-updates (srv: copy the CA)
