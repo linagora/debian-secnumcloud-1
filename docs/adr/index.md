@@ -33,3 +33,4 @@ An ADR is never deleted: if it is replaced, its status becomes **Superseded by A
 | [0014](0014-bundle-writable-etc-confext.md) | Writable /etc entries of a bundle, through its confext | Proposed |
 | [0015](0015-bundle-system-users-userdb.md) | System users of a bundle as userdb records | Proposed |
 | [0016](0016-usb-installer-uki-profiles.md) | USB installer drive with live and install UKI profiles | Proposed |
+| [0015](0015-separate-workstation-installer-uki.md) | Separate workstation and installer UKIs | Proposed |

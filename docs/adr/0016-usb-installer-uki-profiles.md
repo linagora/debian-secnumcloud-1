@@ -4,6 +4,7 @@
 - **Date**: 2026-12-10
 - **Deciders**: raphael
 - **Related issue**: #88
+- **Amended by**: [ADR-0015](0015-separate-workstation-installer-uki.md) (the profiles are on the drive UKI only)
 
 ## Context
 
@@ -79,6 +80,7 @@ has no account, and `/root` stays on the read-only root, so no SSH key can be wr
   `baremetal` workstation has the `Live System` and `Install CCBDos` entries. Someone at the console gets a
   root shell without password, or erases the disk with `systemd-sysinstall`. `/var` stays locked, since the TPM2
   releases nothing to these profiles. The firmware password does not protect the systemd-boot menu.
+  [ADR-0015](0015-separate-workstation-installer-uki.md) moves the profiles to a separate drive UKI.
 - A workstation installed by `systemd-sysinstall` gets the `loader.conf` written by `bootctl install`: the menu
   is hidden unless a key is pressed. An image written directly to the disk keeps `timeout 10`.
 - The ESP of the target is created empty (`00-esp.conf` without `CopyFiles=`): `bootctl link` installs the UKI

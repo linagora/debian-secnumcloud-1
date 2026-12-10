@@ -14,7 +14,7 @@ Day-to-day tasks (build, VM testing) are driven by a [`Justfile`](https://just.s
 ├── mkosi.conf                  # Image definition: distribution, packages, boot, output
 ├── mkosi.postinst.chroot       # Script run inside the image after package installation (services, locales)
 ├── mkosi.bump                  # Generates the image version (YY.MMDD.HHMMSS)
-├── mkosi.installer/            # USB installer drive: UKI profiles live and install, loader.conf
+├── mkosi.installer/            # USB installer drive (usb option): UKI profiles live and install, loader.conf, ccbdos-sysinstall
 ├── mkosi.networkd/             # systemd-networkd tree, added by the cloudimg and baremetal profiles
 │   ├── etc/systemd/network/
 │   │   └── 80-ethernet.network #   DHCP on every Ethernet interface
