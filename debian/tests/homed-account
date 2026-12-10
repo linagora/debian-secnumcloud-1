@@ -14,6 +14,8 @@ check_luks2() {
 case "${AUTOPKGTEST_REBOOT_MARK:-}" in
 "")
     homectl create "$user" --storage=luks --disk-size=500M --enforce-password-policy=no
+    # compte créé mais pas encore activé, donc pas de home monté
+    getent passwd "$user"
     homectl activate "$user"
     check_luks2
     touch "/home/$user/persistent"
