@@ -45,6 +45,5 @@ workstation must not show `Live System` or `Install CCBDos`.
 
 ## Next steps
 
-- `just test-all`: `installer-entries`, and `ab-update` after an A/B update.
 - Check `build-installer-uki` when ukify changes the layout of multi-profile UKIs.
 - Remove `KERNEL_INSTALL_CONF_ROOT=/boot` with systemd 263 (ADR-0014).
