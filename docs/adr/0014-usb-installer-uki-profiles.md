@@ -57,7 +57,12 @@ Option 3. Both profiles add to the base command line (`mkosi.installer/uki-profi
 - `/var` on tmpfs, mounted in the initrd (`systemd.mount-extra=`), filled by `ccbdos-live-var.service`
   as `40-var.conf` does (directories, `uninitialized` machine ID);
 - `systemd-repart`, `systemd-cryptenroll-firstboot`, `systemd-homed-firstboot` and GDM masked;
-- `SignExpectedPcr=no`: the TPM2 releases no secret sealed to the signed PCR 11 policy (ADR-0011).
+- `SignExpectedPcr=no`: the TPM2 releases no secret sealed to the signed PCR 11 policy (ADR-0011);
+- `systemd.setenv=KERNEL_INSTALL_CONF_ROOT=/boot`: `bootctl install` writes its entry token to `/etc/kernel/` of the
+  target root, which is read-only, and stops. The variable sends it to the target ESP, mounted on `/boot`.
+
+The root ships `/etc/kernel/entry-token` (`CCBDos`, the `IMAGE_ID`). From systemd 263 (systemd PR #44843), `bootctl`
+accepts a failed write when this file already holds the token, and the variable can go.
 
 `live` logs root in on the consoles without a password (`agetty.autologin:root`, `login.noauth:yes`): the drive
 has no account, and `/root` stays on the read-only root, so no SSH key can be written.
@@ -71,4 +76,5 @@ has no account, and `/root` stays on the read-only root, so no SSH key can be wr
   is password protected and Secure Boot cannot be turned off: both are deployment requirements.
 - The drive is never modified, and can install several workstations.
 - The `desktop` and `baremetal` workstations also show the menu for 10 s at boot, with the two entries.
+- The installed ESP keeps an `entry-token` file at its top level until the variable is removed.
 - An installer GUI (INS-02) can use the `io.systemd.SysInstall` Varlink API of `systemd-sysinstall`.
