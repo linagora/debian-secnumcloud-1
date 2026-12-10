@@ -11,6 +11,11 @@ Tests: persistence, homed-account
 Depends:
 Restrictions: needs-root, isolation-machine, allow-stderr, needs-reboot
 
+# Change les slots de /var : VM neuve ensuite
+Tests: var-key-rotation
+Depends:
+Restrictions: needs-root, isolation-machine, needs-reboot, breaks-testbed
+
 # breaks-testbed : ces tests changent la version ou effacent /var, la VM repart à neuf ensuite
 Tests: ab-update
 Depends:
