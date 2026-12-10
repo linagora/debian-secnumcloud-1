@@ -1,0 +1,8 @@
+#!/bin/sh
+set -eu
+# Les modules son, wifi, media et iio retirés par clean.conf sont remis par le profil desktop
+# (KernelModules=) : un module par famille
+for m in snd-hda-intel iwlwifi uvcvideo industrialio; do
+    f=$(modinfo -F filename "$m")
+    echo "$m : $f"
+done
