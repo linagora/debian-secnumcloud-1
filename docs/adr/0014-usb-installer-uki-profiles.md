@@ -75,6 +75,14 @@ has no account, and `/root` stays on the read-only root, so no SSH key can be wr
   shutdown. Someone with the drive can boot any other system on the workstation anyway, unless the firmware
   is password protected and Secure Boot cannot be turned off: both are deployment requirements.
 - The drive is never modified, and can install several workstations.
-- The `desktop` and `baremetal` workstations also show the menu for 10 s at boot, with the two entries.
+- The UKI of the drive is the UKI of the workstation, also delivered by sysupdate: every `desktop` and
+  `baremetal` workstation has the `Live System` and `Install CCBDos` entries. Someone at the console gets a
+  root shell without password, or erases the disk with `systemd-sysinstall`. `/var` stays locked, since the TPM2
+  releases nothing to these profiles. The firmware password does not protect the systemd-boot menu.
+- A workstation installed by `systemd-sysinstall` gets the `loader.conf` written by `bootctl install`: the menu
+  is hidden unless a key is pressed. An image written directly to the disk keeps `timeout 10`.
+- The ESP of the target is created empty (`00-esp.conf` without `CopyFiles=`): `bootctl link` installs the UKI
+  as Type #1 entries in `CCBDos/` and `loader/entries/`. Updates add UKIs to `/EFI/Linux` and never remove
+  this first one.
 - The installed ESP keeps an `entry-token` file at its top level until the variable is removed.
 - An installer GUI (INS-02) can use the `io.systemd.SysInstall` Varlink API of `systemd-sysinstall`.
