@@ -1,0 +1,75 @@
+#!/bin/bash
+# Copyright (C) 2026 Alexandre Pujol <alexandre@pujol.io>
+# SPDX-License-Identifier: LGPL-2.1-or-later
+
+# Fiches JSON userdb des utilisateurs et groupes système ajoutés par un bundle.
+#
+# Au build du bundle, les paquets lancent useradd ou systemd-sysusers et écrivent
+# dans $BUILDROOT/etc/passwd et group, que la sysext ne garde pas. La référence de
+# core est copiée par mkosi.images/core/mkosi.finalize dans
+# $BUILDROOT/usr/share/factory/etc/.
+#
+# Le script compare les deux et écrit /usr/lib/userdb/<nom>.user et .group pour
+# chaque nom nouveau, avec un lien <uid>.user ou <gid>.group pour la recherche par
+# numéro. Ces fiches sont dans la sysext, lues par nss-systemd. Lancé par le
+# mkosi.postinst du bundle.
+
+set -eu -o pipefail
+
+readonly CORE_PASSWD="$BUILDROOT/usr/share/factory/etc/passwd"
+readonly CORE_GROUP="$BUILDROOT/usr/share/factory/etc/group"
+readonly SYSEXT_PASSWD="$BUILDROOT/etc/passwd"
+readonly SYSEXT_GROUP="$BUILDROOT/etc/group"
+readonly USERDB_DIR="$BUILDROOT/usr/lib/userdb"
+
+main() {
+	# Fiche .user de chaque utilisateur absent de core
+	while IFS=: read -r name _pass uid gid gecos home shell; do
+		if grep -q "^${name}:" "$CORE_PASSWD" 2>/dev/null; then
+			continue
+		fi
+
+		cat >"$USERDB_DIR/$name.user" <<-EOF
+			{
+				"userName": "$name",
+				"uid": $uid,
+				"gid": $gid,
+				"realName": "${gecos:-$name}",
+				"homeDirectory": "$home",
+				"shell": "$shell",
+				"disposition": "system"
+			}
+		EOF
+
+		ln -sf "$name.user" "$USERDB_DIR/$uid.user"
+		echo "userdb: created $name.user (uid=$uid)"
+	done <"$SYSEXT_PASSWD"
+
+	# Fiche .group de chaque groupe absent de core
+	while IFS=: read -r name _pass gid members; do
+		if grep -q "^${name}:" "$CORE_GROUP" 2>/dev/null; then
+			continue
+		fi
+
+		# Membres du groupe en tableau JSON
+		members_json="[]"
+		if [[ -n "$members" ]]; then
+			members_json="[$(echo "$members" | sed 's/,/", "/g; s/^/"/; s/$/"/')]"
+		fi
+
+		cat >"$USERDB_DIR/$name.group" <<-EOF
+			{
+				"groupName": "$name",
+				"gid": $gid,
+				"disposition": "system",
+				"members": $members_json
+			}
+		EOF
+
+		ln -sf "$name.group" "$USERDB_DIR/$gid.group"
+		echo "userdb: created $name.group (gid=$gid)"
+	done <"$SYSEXT_GROUP"
+}
+
+mkdir -p "$USERDB_DIR"
+main "$@"
