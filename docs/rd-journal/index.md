@@ -13,3 +13,4 @@ The R&D journal records the experiments carried out on the project, **including 
 | Date | Topic | Outcome |
 |---|---|---|
 | 2026-12-09 | [ISO with mkosi and systemd-sysinstall](2026-12-09-sysinstall.md) | Partially works |
+| 2026-12-10 | [Installer on CD and on a USB drive](2026-12-10-usb-installer.md) | Partially works |

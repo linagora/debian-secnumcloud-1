@@ -17,7 +17,7 @@ The workstation is a dedicated, hardened machine used by one administrator to co
 - **Use**: remote administration (SSH, web consoles) from a GNOME session. No general-purpose use.
 - **Hardware**: x86_64 laptops or desktops with UEFI Secure Boot and a TPM 2.0.
 - **Operating system**: an immutable Debian image built with mkosi. Every workstation runs the image that was built and signed; the workstation keeps its own state apart from it.
-- **Lifecycle**: the image is installed from a signed ISO, then replaced as a whole by A/B updates. Nothing is installed or changed by hand on the workstation (rule RG-01).
+- **Lifecycle**: the image is installed from a USB drive holding the signed image ([ADR-0014](../adr/0014-usb-installer-uki-profiles.md)), then replaced as a whole by A/B updates. Nothing is installed or changed by hand on the workstation (rule RG-01).
 
 ## Threat model
 

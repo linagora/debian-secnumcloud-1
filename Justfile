@@ -12,6 +12,7 @@
 #   just vm-create [no-firstboot]    VM depuis le dernier build de mkosi.output
 #   just burn /dev/sdX               écrit le dernier build sur une clé USB (mkosi burn), clé d'installation
 #   just vm-usb                      VM démarrée sur une clé USB émulée, disque interne vierge (installation)
+#   just vm-gui [nom]                écran d'une VM (défaut os-ccbdos ; os-ccbdos-usb pour vm-usb), idem vm-console
 #   just gpgkey [srv]                clé GPG de dev qui signe SHA256SUMS (srv : copie la clé locale)
 #   just tls [srv]                   CA de dev et certificat de serve-updates (srv : copie la CA sur le serveur)
 #   just dev-setup                   crée les clés de dev manquantes (verity, GPG, CA de dev)
@@ -242,7 +243,8 @@ build-srv profiles: sync
     mkdir -p logs
     ssh {{remote}} 'cd {{rdir}} && rm -rf {{out}} && mkdir {{out}} && GNUPGHOME="$PWD/mkosi.gnupg" UPDATE_URL="{{update_url}}" UPDATE_KEYS=. mkosi --profile={{profiles}} -B -ff build' 2>&1 | tee "logs/{{stamp}}_build-srv.log"
 
-# Télécharge le dernier build serveur : image, partitions et UKI (déjà compressées par mkosi), SHA256SUMS et sa signature
+# Télécharge le dernier build serveur : image, partitions et UKI (compressées par mkosi), SHA256SUMS et sa signature,
+# puis décompresse l'image disque pour just burn et just vm-usb
 [group('build')]
 fetch:
     #!/usr/bin/env bash

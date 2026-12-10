@@ -14,6 +14,7 @@ Day-to-day tasks (build, VM testing) are driven by a [`Justfile`](https://just.s
 ├── mkosi.conf                  # Image definition: distribution, packages, boot, output
 ├── mkosi.postinst.chroot       # Script run inside the image after package installation (services, locales)
 ├── mkosi.bump                  # Generates the image version (YY.MMDD.HHMMSS)
+├── mkosi.installer/            # USB installer drive: UKI profiles live and install, loader.conf
 ├── mkosi.networkd/             # systemd-networkd tree, added by the cloudimg and baremetal profiles
 │   ├── etc/systemd/network/
 │   │   └── 80-ethernet.network #   DHCP on every Ethernet interface
@@ -73,8 +74,8 @@ Entry point for developers. Recipes are grouped as follows:
 
 | Group   | Recipes                                                     | Purpose                                                            |
 | ------- | ----------------------------------------------------------- | ------------------------------------------------------------------ |
-| `build` | `build`, `sync`, `fetch`, `shell`, `clean`                  | Build the image locally in Docker or on the remote build server.   |
-| `vm`    | `vm-create`, `vm-gui`, `vm-console`, `vm-ssh`, `vm-destroy` | Run the image in a libvirt virtual machine.                        |
+| `build` | `build`, `sync`, `fetch`, `shell`, `clean`, `burn`          | Build the image locally in Docker or on the remote build server, write it to a USB drive. |
+| `vm`    | `vm-create`, `vm-usb`, `vm-gui`, `vm-console`, `vm-ssh`, `vm-destroy` | Run the image in a libvirt virtual machine.                        |
 
 `just build` builds in Docker by default; `just build srv` sends the working directory to the remote build server (`sync`) and builds there, then `just fetch` downloads the result. Both variants delete previous images before building and write a timestamped log to `logs/`.
 
