@@ -36,6 +36,18 @@ docker run --rm -it --device /dev/kvm --group-add "$(stat -c %g /dev/kvm)" \
 
 The container runs with your uid and the group of `/dev/kvm`, so the logs in `logs/autopkgtest/` belong to you. The qcow2 that `just test` writes under `$HOME` is removed with the container.
 
+`just test-all` does not work in this container: it builds with Docker, which the container does not have. For the [A/B update](#ab-update) test, run the builds and `just test-keep` on the host, and only `just test` in the container:
+
+```sh
+just build desktop,test
+just test-keep
+just build desktop,test
+# then the docker run command above
+rm -rf test-previous
+```
+
+Remove `test-previous/` afterwards, as `just test-all` does: while it holds a different version, `just test` tests that version instead of the last build.
+
 ## Running the tests
 
 ```sh
