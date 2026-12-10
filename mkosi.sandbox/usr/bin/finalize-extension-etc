@@ -1,0 +1,112 @@
+#!/bin/bash
+# Copyright (C) 2026 Alexandre Pujol <alexandre@pujol.io>
+# SPDX-License-Identifier: LGPL-2.1-or-later
+
+# Entrées de /etc d'un bundle qui restent modifiables, comme finalize-etc pour
+# core (ADR-0014). Elles sont listées par les lignes C! /var/etc/<x> de
+# usr/lib/tmpfiles.d/01-var-etc-<bundle>.conf, dans mkosi.images/<bundle>/mkosi.extra/
+# (donné aussi à la confext <bundle>-config par ExtraTrees=). Pour chaque entrée :
+# - son contenu est copié dans /usr/share/factory/var/etc/<x>, que garde la sysext ;
+# - /etc/<x> devient un lien vers /var/etc/<x>, que garde la confext.
+# Les deux images font les deux : mkosi ne garde que /usr d'une sysext et /etc
+# d'une confext. Au boot, la ligne C! remplit /var/etc depuis la copie.
+#
+# Lancé par extension.conf (FinalizeScripts=). core est déjà retiré de l'arbre,
+# qui ne contient que ce que le bundle ajoute : core est lu dans mkosi.output/core.
+# Une entrée que core redirige ou livre est refusée, le lien de la confext la
+# masquerait. Vérifie ensuite les tmpfiles.d du bundle (finalize-tmpfiles-etc),
+# puis ne laisse dans la confext que les liens.
+
+set -eu -o pipefail
+
+readonly ETC="$BUILDROOT/etc"
+readonly FACTORY="$BUILDROOT/usr/share/factory/var/etc"
+# Arbre de core construit (BaseTrees=%O/core). $OUTPUTDIR est le dossier de staging de
+# l'image, pas mkosi.output : core est lu dans les sources (OutputDirectory=mkosi.output)
+readonly CORE="${SRCDIR:?}/mkosi.output/core"
+
+# Entrées des lignes C! /var/etc/<x> des fichiers donnés
+mutable_entries() {
+    sed -n 's|^C!* /var/etc/\([^ ]*\).*|\1|p' "$@"
+}
+
+redirect() {
+    local entry="$1" src="$ETC/$1"
+
+    if grep -qxF "${entry%%/*}" < <(mutable_entries "$CORE"/usr/lib/tmpfiles.d/01-var-etc*.conf); then
+        echo "finalize-extension-etc : /etc/$entry est déjà redirigée par core" >&2
+        exit 1
+    fi
+    if [[ -e "$CORE/etc/$entry" || -L "$CORE/etc/$entry" ]]; then
+        echo "finalize-extension-etc : /etc/$entry est livrée par core, le lien la masquerait" >&2
+        exit 1
+    fi
+
+    if [[ -e "$src" || -L "$src" ]]; then
+        mkdir -p "$(dirname "$FACTORY/$entry")"
+        cp --archive "$src" "$FACTORY/$entry"
+        rm -rf "${ETC:?}/$entry"
+    fi
+    mkdir -p "$(dirname "$src")"
+    ln --symbolic --force "/var/etc/$entry" "$src"
+    echo "finalize-extension-etc : /etc/$entry -> /var/etc/$entry"
+}
+
+# Un lien relatif dans une copie se résoudrait depuis /var/etc : le rendre absolu
+# par rapport à son emplacement d'origine dans /etc (comme finalize-etc)
+absolute_links() {
+    local link target rel
+
+    [[ -d "$FACTORY" ]] || return 0
+    while IFS= read -r -d '' link; do
+        target="$(readlink "$link")"
+        if [[ "$target" != /* ]]; then
+            rel="${link#"$FACTORY/"}"
+            ln --symbolic --force "$(realpath -m "/etc/$rel/../$target")" "$link"
+        fi
+    done < <(find "$FACTORY" -type l -print0)
+}
+
+# Confext : ne garder que les liens des entrées et extension-release.d. Les autres
+# fichiers que les paquets mettent dans /etc passeraient par-dessus ceux du root
+# (ex. /etc/hosts, lien vers /var/etc/hosts) : ils sont retirés, comme d'une sysext.
+keep_links_only() {
+    local entry keep="$BUILDROOT/.etc-keep"
+
+    [[ "$(jq -r .Format "$MKOSI_CONFIG")" == confext ]] || return 0
+    mkdir -p "$keep"
+    mv "$ETC/extension-release.d" "$keep/"
+    for entry in "$@"; do
+        mkdir -p "$(dirname "$keep/$entry")"
+        mv "$ETC/$entry" "$keep/$entry"
+    done
+    rm -rf "${ETC:?}"
+    mv "$keep" "$ETC"
+    chmod 0755 "$ETC"
+}
+
+main() {
+    local image conf entry
+    local -a entries=()
+
+    if [[ ! -f "$CORE/usr/lib/tmpfiles.d/01-var-etc.conf" ]]; then
+        echo "finalize-extension-etc : core introuvable ($CORE)" >&2
+        exit 1
+    fi
+
+    image="$(jq -r .Image "$MKOSI_CONFIG")"
+    conf="$BUILDROOT/usr/lib/tmpfiles.d/01-var-etc-${image%-config}.conf"
+
+    if [[ -f "$conf" ]]; then
+        mapfile -t entries < <(mutable_entries "$conf")
+    fi
+    for entry in "${entries[@]}"; do
+        redirect "$entry"
+    done
+    absolute_links
+
+    finalize-tmpfiles-etc "$CORE"
+    keep_links_only "${entries[@]}"
+}
+
+main "$@"
