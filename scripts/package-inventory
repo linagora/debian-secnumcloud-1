@@ -73,11 +73,18 @@ def profile_confs(profile):
 
 
 def bundles():
+    """Sysext des bundles : une confext a les paquets de sa sysext et pas de base dpkg."""
     return sorted(
         p.name
         for p in (ROOT / "mkosi.images").iterdir()
         if p.is_dir() and p.name != "core" and (p / "mkosi.conf").is_file()
+        and not re.search(r"^Format\s*=\s*confext", (p / "mkosi.conf").read_text(), re.M)
     )
+
+
+def bundle_confs(name):
+    """Fichiers des paquets d'un bundle : mkosi.conf, et packages.conf partagé avec sa confext."""
+    return [ROOT / "mkosi.images" / name / f for f in ("mkosi.conf", "packages.conf")]
 
 
 # --- Lecture des bases dpkg --------------------------------------------------
@@ -242,7 +249,7 @@ def bundle_section(name, bundle_pkgs, core_pkgs, explicit):
     return "\n".join([
         f"### `{name}`",
         "",
-        f"Set in `mkosi.images/{name}/mkosi.conf`: {code_list(explicit)}.",
+        f"Set in {code_list(set(explicit.values()))}: {code_list(explicit)}.",
         f"The bundle adds {len(added)} packages ({total(added, bundle_pkgs)}).",
         f"{in_core_count} of their dependencies are already in core (struck out): "
         "the bundle does not carry them, and their own dependencies are not listed.",
@@ -290,7 +297,7 @@ def main():
 
     bundle_data = []
     for name in bundles():
-        explicit = layer_packages([ROOT / "mkosi.images" / name / "mkosi.conf"])
+        explicit = layer_packages(bundle_confs(name))
         path = OUT_DIR / f"{name}_{version}.dpkg-status"
         if not path.is_file():
             sys.exit(f"package-inventory: {path.relative_to(ROOT)} absent")
