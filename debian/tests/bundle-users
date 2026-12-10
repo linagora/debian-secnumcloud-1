@@ -1,0 +1,44 @@
+#!/bin/sh
+set -eu
+# Un utilisateur système ajouté par un bundle (systemd-coredump dans devel) est une
+# fiche userdb de la sysext, vue par NSS ; /etc/passwd reste en lecture seule
+. "$(dirname "$0")/lib.sh"
+
+cleanup() {
+    rm -f /var/lib/extensions/devel.raw
+    systemd-sysext refresh
+}
+trap cleanup EXIT
+
+if getent passwd systemd-coredump; then echo "systemd-coredump présent sans le bundle"; exit 1; fi
+grep -q '^passwd:.*systemd' /etc/nsswitch.conf
+grep -q '^group:.*systemd' /etc/nsswitch.conf
+
+share current
+v="$(image_version)"
+mkdir -p /var/lib/extensions
+zstd -d -q "/run/ccbd/current/devel/devel_$v.raw.zst" -o /var/lib/extensions/devel.raw
+systemd-sysext refresh
+
+[ -f /usr/lib/userdb/systemd-coredump.user ]
+uid="$(getent passwd systemd-coredump | cut -d: -f3)"
+[ -n "$uid" ]
+[ "$(readlink "/usr/lib/userdb/$uid.user")" = systemd-coredump.user ]
+userdbctl user systemd-coredump
+getent group systemd-coredump
+if grep -q '^systemd-coredump:' /etc/passwd; then echo "systemd-coredump dans /etc/passwd"; exit 1; fi
+
+# Ce que fait le postinst du paquet : socket et core_pattern (au boot : sysinit.target)
+systemctl start systemd-coredump.socket
+/usr/lib/systemd/systemd-sysctl /usr/lib/sysctl.d/50-coredump.conf
+ulimit -c unlimited
+sleep 60 &
+pid=$!
+kill -SEGV "$pid"
+wait "$pid" || true
+for _ in $(seq 20); do
+    coredumpctl --no-pager list "$pid" && exit 0
+    sleep 1
+done
+echo "pas de core dump pour $pid"
+exit 1
