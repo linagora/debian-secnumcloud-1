@@ -48,6 +48,7 @@ nav = [
         "development/index.md",
         "development/repository.md",
         "development/tests.md",
+        "development/bundles.md",
         "development/contributing.md",
         "development/contributing-docs.md",
         { "ADR" = [

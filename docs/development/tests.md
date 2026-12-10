@@ -61,7 +61,7 @@ The target is `desktop`: autopkgtest shares a directory with the VM over 9p, whi
 
 Results are in `logs/autopkgtest/<date>/`. The exit code is not zero when a test fails or is skipped.
 
-The directory of the build is also shared with the VM, read only, so that tests can use the `devel` bundle.
+The directory of the build is also shared with the VM, read only, so that tests can use the bundles (`devel`, `monitoring`). Writing a bundle test: [Create a bundle](bundles.md#10-add-a-test).
 
 ### A/B update
 

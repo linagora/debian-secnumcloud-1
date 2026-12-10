@@ -8,6 +8,7 @@ adds a configuration extension (confext) named `<bundle>-config`, merged by `sys
 | Bundle | Content |
 |---|---|
 | `devel` | `curl`, `gdb`, `strace`, `systemd-coredump`; confext `devel-config`, writable `/etc/gdb` |
+| `monitoring` | test bundle, not for delivered workstations: `prometheus-node-exporter`; confext `monitoring-config`, writable `/etc/default/prometheus-node-exporter` |
 
 The dependencies of each bundle, and the ones it takes from core, are listed in
 [Image contents](../getting-started/image-contents.md).
@@ -50,8 +51,8 @@ ship a bundle that breaks there:
 - a package adds a file to `/etc` that core does not have, and the file is neither redirected nor listed in
   `mkosi.images/<bundle>/etc-drop.conf`. The error gives the line to add. A link of
   `update-alternatives` (`/etc/alternatives/<x>`) leaves the command broken. A unit enabled by the
-  package scripts (`/etc/systemd/system/*.wants/`) does not start: enable it with a link under
-  `usr/lib/systemd/system/` in `mkosi.extra/` of the bundle.
+  package scripts (`/etc/systemd/system/*.wants/`) does not start: start it with an `Upholds=` drop-in on a
+  target ([Create a bundle](../development/bundles.md#6-services)).
 
 `etc-drop.conf` lists the accepted losses, one path relative to `/etc` per line, with the reason in a
 comment. A directory covers its contents.
@@ -81,8 +82,8 @@ The UID or GID is the one given at build time, on core alone: two bundles can ge
 whose user owns persistent files sets its ID in `mkosi.postinst` (`mkosi-chroot groupmod --gid <gid> <group>`)
 before `generate-userdb`.
 
-A group of a bundle has no members. To add an account, write a membership file in `/etc/userdb`
-(a link to `/var/etc/userdb`):
+A group of a bundle has only the members it had at build time. To add an account, write a membership
+file in `/etc/userdb` (a link to `/var/etc/userdb`):
 
 ```sh
 echo '{}' > '/etc/userdb/alice:docker.membership'
@@ -107,7 +108,7 @@ Debian ships no `updatectl`: use `systemd-sysupdate`.
 ```sh
 /usr/lib/systemd/systemd-sysupdate features              # lists the bundles
 /usr/lib/systemd/systemd-sysupdate enable-feature devel  # writes /etc/sysupdate.d/devel.feature.d/
-/usr/lib/systemd/systemd-sysupdate update                # downloads the bundle at the running version
+/usr/lib/systemd/systemd-sysupdate update                # downloads the bundle, and the root if a newer version is published
 systemctl reboot
 ```
 
@@ -153,11 +154,4 @@ rm -r /var/etc/gdb
 
 ## Add a bundle
 
-1. Create `mkosi.images/<bundle>/mkosi.conf` with `Include=%D/extension.conf`, `Format=sysext` and the
-   packages.
-2. A sysext ships `/usr` only. If a package needs a file in `/etc`, list it in
-   `01-var-etc-<bundle>.conf` and add `mkosi.images/<bundle>-config/mkosi.conf` with `Format=confext`
-   (copy `devel-config`); move the packages to `packages.conf`, included by both. If a package adds a
-   system user or group, add `mkosi.images/<bundle>/mkosi.postinst` that runs `generate-userdb` (copy
-   `devel`).
-3. Build and publish. The transfers of the new bundle are generated: nothing else to declare.
+Step-by-step guide, with the `monitoring` bundle as example: [Create a bundle](../development/bundles.md).
