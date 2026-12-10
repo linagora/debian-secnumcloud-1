@@ -7,7 +7,7 @@ adds a configuration extension (confext) named `<bundle>-config`, merged by `sys
 
 | Bundle | Content |
 |---|---|
-| `devel` | `curl`, `gdb`, `strace`; confext `devel-config`, writable `/etc/gdb` |
+| `devel` | `curl`, `gdb`, `strace`, `systemd-coredump`; confext `devel-config`, writable `/etc/gdb` |
 
 The dependencies of each bundle, and the ones it takes from core, are listed in
 [Image contents](../getting-started/image-contents.md).
@@ -45,7 +45,8 @@ writes is listed by a `C! /var/etc/<entry>` line in
 The other files that the packages add to `/etc` are lost on the workstation. The build fails rather than
 ship a bundle that breaks there:
 
-- a package adds a system user or group (`/etc/passwd`, `/etc/group`): not supported, remove the package;
+- a package adds a system user or group (`/etc/passwd`, `/etc/group`) and the bundle has no userdb record
+  for it (see [System users](#system-users));
 - a package adds a file to `/etc` that core does not have, and the file is neither redirected nor listed in
   `mkosi.images/<bundle>/etc-drop.conf`. The error gives the line to add. A link of
   `update-alternatives` (`/etc/alternatives/<x>`) leaves the command broken. A unit enabled by the
@@ -61,6 +62,31 @@ owned by root: a service running as another user needs a `z /var/etc/<entry>` li
 
 Before adding an entry, check whether the application can do without it: an option or an environment
 variable in a drop-in under `usr/lib/systemd/system/<unit>.d/`, or its state in `StateDirectory=`.
+
+## System users
+
+A package that creates a system user or group writes it to `/etc/passwd` and `/etc/group`, which the
+sysext does not keep. The `mkosi.postinst` of the bundle runs `generate-userdb`: for each user or group that
+core does not have, it writes a JSON userdb record `/usr/lib/userdb/<name>.user` or `.group`, and a link
+named after its UID or GID. The records are in the sysext. `nss-systemd` (`libnss-systemd`, in core) reads
+them, so `getent passwd <name>` and the services of the bundle find the user once the bundle is merged
+([ADR-0015](../adr/0015-bundle-system-users-userdb.md)).
+
+```sh
+getent passwd systemd-coredump
+userdbctl user systemd-coredump
+```
+
+The UID or GID is the one given at build time, on core alone: two bundles can get the same one. A bundle
+whose user owns persistent files sets its ID in `mkosi.postinst` (`mkosi-chroot groupmod --gid <gid> <group>`)
+before `generate-userdb`.
+
+A group of a bundle has no members. To add an account, write a membership file in `/etc/userdb`
+(a link to `/var/etc/userdb`):
+
+```sh
+echo '{}' > '/etc/userdb/alice:docker.membership'
+```
 
 ## Signature check
 
@@ -131,6 +157,7 @@ rm -r /var/etc/gdb
    packages.
 2. A sysext ships `/usr` only. If a package needs a file in `/etc`, list it in
    `01-var-etc-<bundle>.conf` and add `mkosi.images/<bundle>-config/mkosi.conf` with `Format=confext`
-   (copy `devel-config`); move the packages to `packages.conf`, included by both. A package that needs a
-   system user is not supported.
+   (copy `devel-config`); move the packages to `packages.conf`, included by both. If a package adds a
+   system user or group, add `mkosi.images/<bundle>/mkosi.postinst` that runs `generate-userdb` (copy
+   `devel`).
 3. Build and publish. The transfers of the new bundle are generated: nothing else to declare.
