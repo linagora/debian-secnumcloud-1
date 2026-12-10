@@ -10,6 +10,8 @@
 #   just clean [srv]                 remise à zéro : sorties, cache et outillage mkosi
 #   just shell [srv]                 shell de débogage (conteneur de build ou serveur)
 #   just vm-create [no-firstboot]    VM depuis le dernier build de mkosi.output
+#   just burn /dev/sdX               écrit le dernier build sur une clé USB (mkosi burn), clé d'installation
+#   just vm-usb                      VM démarrée sur une clé USB émulée, disque interne vierge (installation)
 #   just gpgkey [srv]                clé GPG de dev qui signe SHA256SUMS (srv : copie la clé locale)
 #   just tls [srv]                   CA de dev et certificat de serve-updates (srv : copie la CA sur le serveur)
 #   just dev-setup                   crée les clés de dev manquantes (verity, GPG, CA de dev)
@@ -53,6 +55,8 @@ vm_dir   := home_dir() / ".vm"
 vm_ram   := "4096"
 vm_cpus  := "4"
 vm_disk  := "16G"
+# Clé USB émulée de just vm-usb
+vm_usb   := "8G"
 
 # Réponses à systemd-firstboot en mode no-firstboot (credentials systemd passés à la VM)
 # Permet de passer la partie setup du firstboot
@@ -249,12 +253,35 @@ fetch:
     # Marqueurs du build précédent : remplacés par ceux du serveur (lus par just deploy / deploy-test)
     rm -f {{out}}/update-url {{out}}/dev-build
     # Image disque (<image>_<v>_<arch>.*), extensions (<nom>/<nom>_<v>.raw.zst) et marqueurs, sans l'arbre core/
-    rsync -a --info=progress2 --prune-empty-dirs --exclude='/core/' \
+    # Image brute exclue (recréée ci-dessous depuis le .raw.zst, plus petit à transférer)
+    rsync -a --info=progress2 --prune-empty-dirs --exclude='/core/' --exclude="/*_${v}_*.raw" \
         --include="*_${v}[._]*" --include='SHA256SUMS*' --include='/update-url' --include='/dev-build' \
         --include='*/' --exclude='*' \
         "{{remote}}:{{rdir}}/{{out}}/" {{out}}/
     echo "$v" > mkosi.version
+    # Image brute de mkosi burn (mkosi.postoutput), pointée par le lien <image>_<v>_<arch>
+    for z in {{out}}/*_"$v"_*.raw.zst; do
+        [[ "$z" == *.root-* ]] || zstd -d -q -f "$z" -o "${z%.zst}"
+    done
     ls -lsh {{out}}/
+
+# device : le disque entier (/dev/sdX), jamais une partition. Tout son contenu est effacé
+# Écrit le dernier build sur une clé USB (mkosi burn : GPT ajustée à la taille de la clé)
+[group('build')]
+burn device: docker-image
+    #!/usr/bin/env bash
+    set -euo pipefail
+    [[ -b "{{device}}" ]] || { echo "{{device}} n'est pas un périphérique bloc" >&2; exit 1; }
+    # Refuse un disque monté : une erreur de chemin ne doit pas effacer le poste
+    [[ -z "$(lsblk -no MOUNTPOINTS "{{device}}" | tr -d '[:space:]')" ]] \
+        || { echo "{{device}} (ou une de ses partitions) est monté : abandon" >&2; exit 1; }
+    img="{{out}}/CCBDos_$(cat mkosi.version 2>/dev/null || true)_x86-64.raw"
+    [[ -f "$img" ]] || { echo "Aucune image brute ($img) : lancer 'just build desktop' ou 'just fetch'" >&2; exit 1; }
+    echo "Image : $img"
+    echo "Clé   : {{device}} ($(lsblk -dno SIZE,MODEL "{{device}}"))"
+    read -rp "Tout le contenu de {{device}} sera effacé. Continuer ? [o/N] " ok
+    [[ "$ok" == o ]] || exit 1
+    {{docker}} -v /dev:/dev {{image}} burn "{{device}}"
 
 # Génère docs/getting-started/image-contents.md (paquets de l'image et des bundles) depuis le dernier build du profil cible (refuse un build dev ou test)
 [group('build')]
@@ -479,23 +506,23 @@ vm-create mode="firstboot":
 
 # Ouvre l'écran de la VM dans une fenêtre virt-viewer (détachée du terminal)
 [group('vm')]
-vm-gui:
+vm-gui name=vm_name:
     #!/usr/bin/env bash
     set -euo pipefail
-    virsh {{virsh_c}} dominfo {{vm_name}} &>/dev/null || { echo "Pas de VM {{vm_name}} : lancer 'just vm-create'" >&2; exit 1; }
+    virsh {{virsh_c}} dominfo {{name}} &>/dev/null || { echo "Pas de VM {{name}} : lancer 'just vm-create'" >&2; exit 1; }
     if command -v virt-viewer &>/dev/null; then viewer=(virt-viewer)
     else viewer=(nix shell nixpkgs#virt-viewer --command virt-viewer); fi
-    setsid -f "${viewer[@]}" {{virsh_c}} --wait {{vm_name}} &>/dev/null
+    setsid -f "${viewer[@]}" {{virsh_c}} --wait {{name}} &>/dev/null
 
 # Ouvre la console série de la VM, en la démarrant si elle est arrêtée (Ctrl-] pour sortir)
 [group('vm')]
-vm-console:
+vm-console name=vm_name:
     #!/usr/bin/env bash
     set -euo pipefail
-    virsh {{virsh_c}} dominfo {{vm_name}} &>/dev/null || { echo "Pas de VM {{vm_name}} : lancer 'just vm-create'" >&2; exit 1; }
+    virsh {{virsh_c}} dominfo {{name}} &>/dev/null || { echo "Pas de VM {{name}} : lancer 'just vm-create'" >&2; exit 1; }
     # LC_ALL=C : sinon domstate est traduit ("en cours d'exécution") et la comparaison échoue
-    [[ $(LC_ALL=C virsh {{virsh_c}} domstate {{vm_name}}) == running ]] || virsh {{virsh_c}} start {{vm_name}}
-    exec virsh {{virsh_c}} console {{vm_name}}
+    [[ $(LC_ALL=C virsh {{virsh_c}} domstate {{name}}) == running ]] || virsh {{virsh_c}} start {{name}}
+    exec virsh {{virsh_c}} console {{name}}
 
 # Se connecte en SSH (root) à la VM, via son adresse sur le réseau libvirt "default"
 [group('vm')]
@@ -505,6 +532,46 @@ vm-ssh:
     ip=$(virsh --quiet {{virsh_c}} domifaddr {{vm_name}} --source lease | grep -Eo '([0-9]{1,3}\.){3}[0-9]{1,3}' | head -1 || true)
     [[ -n "$ip" ]] || { echo "Pas d'adresse IP pour {{vm_name}} : VM démarrée ? (just vm-create)" >&2; exit 1; }
     exec ssh {{ssh_opt}} root@"$ip"
+
+# VM os-ccbdos-usb, distincte de celle de vm-create ; disque interne vierge (/dev/vda) pour systemd-sysinstall
+# VM démarrée sur une clé USB émulée (mkosi burn du dernier build sur un fichier)
+[group('vm')]
+vm-usb: docker-image
+    #!/usr/bin/env bash
+    set -euo pipefail
+    img="{{out}}/CCBDos_$(cat mkosi.version 2>/dev/null || true)_x86-64.raw"
+    [[ -f "$img" ]] || { echo "Aucune image brute ($img) : lancer 'just build desktop' ou 'just fetch'" >&2; exit 1; }
+    name={{vm_name}}-usb
+    if virsh {{virsh_c}} dominfo "$name" &>/dev/null; then
+        virsh {{virsh_c}} destroy "$name" &>/dev/null || true
+        virsh {{virsh_c}} undefine "$name" --nvram --tpm
+    fi
+    mkdir -p {{vm_dir}}
+    rm -f {{vm_dir}}/$name.raw {{vm_dir}}/$name-disk.raw
+    # Clé et disque interne : fichiers creux. systemd-repart écrit dans un fichier comme dans un disque
+    truncate -s {{vm_usb}} {{vm_dir}}/$name.raw
+    truncate -s {{vm_disk}} {{vm_dir}}/$name-disk.raw
+    {{docker}} -v {{vm_dir}}:/vm {{image}} burn /vm/$name.raw
+    virt-install {{virsh_c}} \
+        --import \
+        --name "$name" \
+        --vcpus {{vm_cpus}} \
+        --ram {{vm_ram}} \
+        --machine q35 \
+        --boot uefi,firmware.feature0.name=secure-boot,firmware.feature0.enabled=yes,firmware.feature1.name=enrolled-keys,firmware.feature1.enabled=no \
+        --tpm backend.type=emulator,backend.version=2.0,model=tpm-crb \
+        --disk "path={{vm_dir}}/$name.raw,format=raw,bus=usb,removable=on,boot.order=1" \
+        --disk "path={{vm_dir}}/$name-disk.raw,format=raw,bus=virtio,boot.order=2" \
+        --os-variant debian13 \
+        --network network=default \
+        --graphics spice \
+        --video virtio \
+        --channel spicevmc \
+        --console pty,target_type=serial \
+        --noautoconsole
+    echo "VM $name démarrée : menu systemd-boot, entrée Live System ou Install CCBDos"
+    echo "Console série : virsh {{virsh_c}} console $name"
+    just vm-gui "$name"
 
 # Arrête et supprime la VM (définition, variables EFI, état du TPM émulé et disque dans ~/.vm)
 [group('vm')]
