@@ -256,7 +256,7 @@ fetch:
     echo "$v" > mkosi.version
     ls -lsh {{out}}/
 
-# Génère docs/getting-started/image-contents.md (paquets de l'image et des bundles) depuis le dernier build du profil cible
+# Génère docs/getting-started/image-contents.md (paquets de l'image et des bundles) depuis le dernier build du profil cible (refuse un build dev ou test)
 [group('build')]
 packages target="desktop":
     #!/usr/bin/env bash
