@@ -7,9 +7,10 @@
 
 var LIVE_USER = "gnome-initial-setup";
 
+// CCBDos: the installer UKI profile of the USB drive adds ccbdos.installer to the command line
 function isLiveSession() {
     try {
-        polkit.spawn(["/usr/bin/cat", "/run/gnomeos/is-live"]);
+        polkit.spawn(["/usr/bin/grep", "-qw", "ccbdos.installer", "/proc/cmdline"]);
         return true;
     } catch (error) {
         return false;
@@ -20,7 +21,10 @@ polkit.addRule(function(action, subject) {
     if (action.id != "io.systemd.sysinstall.Run" &&
         action.id != "io.systemd.sysinstall.ListCandidateDevices" &&
         action.id != "io.systemd.cryptenroll.enroll" &&
-        action.id != "io.systemd.cryptenroll.list-slots")
+        action.id != "io.systemd.cryptenroll.list-slots" &&
+        // CCBDos: language and keyboard pages set the live system, copied to the target by sysinstall
+        action.id != "org.freedesktop.locale1.set-locale" &&
+        action.id != "org.freedesktop.locale1.set-keyboard")
         return undefined;
 
     if (subject.active == false || subject.local == false)
