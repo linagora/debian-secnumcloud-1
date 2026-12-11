@@ -136,7 +136,11 @@ check_etc_files() {
         alternatives/*)
             echo "  Lien d'update-alternatives : la commande ${rel#alternatives/} serait cassée." >&2 ;;
         systemd/system/*.wants/* | systemd/system/*.requires/*)
-            echo "  Unité activée par le postinst : la lier dans usr/lib/${rel} (mkosi.extra du bundle)." >&2 ;;
+            # Les liens .wants d'une extension ne sont pas lus au boot : Upholds= sur la cible
+            # (finalize-extension-release)
+            local target="${rel%/*}"
+            target="${target##*/}"
+            echo "  Unité activée par le postinst : 'Upholds=${rel##*/}' dans usr/lib/systemd/system/${target%.*}.d/10-$bundle-sysext.conf (mkosi.extra du bundle, voir monitoring)." >&2 ;;
         *)
             # Rediriger l'entrée de premier niveau, ou le fichier si core livre son répertoire
             local entry="${rel%%/*}"
