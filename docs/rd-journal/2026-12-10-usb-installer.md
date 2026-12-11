@@ -13,7 +13,7 @@ Boot an installer that runs `systemd-sysinstall` on a blank disk: first from an 
 systemd 262.2, mkosi 27, `desktop` image, libvirt VM with Secure Boot and an emulated TPM2.
 
 1. The `desktop` image attached as a CD-ROM (`.iso`), VM booted from it.
-2. The image written with `mkosi burn` to a file, attached as a removable USB disk (`just vm-usb`), with a blank `/dev/vda`. Boot on the `Live System` and `Install CCBDos` UKI profiles ([ADR-0014](../adr/0014-usb-installer-uki-profiles.md)).
+2. The image written with `mkosi burn` to a file, attached as a removable USB disk (`just vm-usb`), with a blank `/dev/vda`. Boot on the `Live System` and `Install CCBDos` UKI profiles ([ADR-0016](../adr/0016-usb-installer-uki-profiles.md)).
 3. `systemd-sysinstall --variables=yes --reboot=no /dev/vda` from the live system, then the `install` profile.
 4. Drive removed, boot of `/dev/vda` alone.
 
