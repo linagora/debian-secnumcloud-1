@@ -10,3 +10,10 @@ for _ in $(seq 60); do
 done
 loginctl list-sessions --no-legend
 loginctl list-sessions --no-legend | grep -qw greeter
+
+# colord démarre malgré /etc en lecture seule : /etc/colord est redirigé vers /var/etc
+# (colord est lancé à la demande par D-Bus)
+[ "$(readlink /etc/colord)" = /var/etc/colord ]
+[ -d /var/etc/colord ]
+busctl introspect org.freedesktop.ColorManager /org/freedesktop/ColorManager >/dev/null
+systemctl is-active colord.service

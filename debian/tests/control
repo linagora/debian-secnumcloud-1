@@ -1,5 +1,5 @@
 # Depends vide : la racine est en lecture seule, les dépendances sont dans mkosi.profiles/test
-Tests: boot, verity-root, readonly-etc, var-partition, dpkg-db, secure-boot, tpm2, var-tpm2, var-tpm2-reboot, var-recovery-key, desktop-session, uki-emergency
+Tests: boot, verity-root, readonly-etc, var-partition, dpkg-db, secure-boot, tpm2, var-tpm2, var-tpm2-reboot, var-recovery-key, desktop-session, uki-emergency, kernel-modules
 Depends:
 Restrictions: needs-root, isolation-machine
 
@@ -10,6 +10,11 @@ Restrictions: needs-root, isolation-machine, allow-stderr
 Tests: persistence, homed-account
 Depends:
 Restrictions: needs-root, isolation-machine, allow-stderr, needs-reboot
+
+# Change les slots de /var : VM neuve ensuite
+Tests: var-key-rotation
+Depends:
+Restrictions: needs-root, isolation-machine, needs-reboot, breaks-testbed
 
 # breaks-testbed : ces tests changent la version ou effacent /var, la VM repart à neuf ensuite
 Tests: ab-update
