@@ -1,0 +1,15 @@
+#!/bin/bash
+# Active IMA appraisal à chaud (expérimentation, profil test) : clé de l'image dans
+# le trousseau _ima, verrouillé, puis politique. Irréversible jusqu'au redémarrage.
+set -euo pipefail
+
+dir=/usr/lib/ccbdos/ima
+
+# Trousseau de session : visible même si la session ne relie pas @u (KeyringMode=private)
+ring=$(keyctl newring _ima @s)
+keyctl padd asymmetric ccbdos "$ring" <"$dir/ima.der" >/dev/null
+# Ensuite, seule une clé signée par la clé intégrée au noyau Debian peut entrer
+keyctl restrict_keyring "$ring" asymmetric builtin_trusted
+cat "$dir/ima-policy" >/sys/kernel/security/ima/policy
+# Première vérification : IMA trouve _ima dans la session de ce processus et le garde
+/usr/bin/true

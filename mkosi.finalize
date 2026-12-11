@@ -16,3 +16,8 @@ finalize-dpkg
 
 # server de maj
 finalize-update-source
+
+# Profil test : signature IMA de l'arbre (debian/tests/ima-appraisal). Toujours en dernier
+if [[ " ${PROFILES:-} " == *" test "* ]]; then
+    finalize-ima-sign
+fi

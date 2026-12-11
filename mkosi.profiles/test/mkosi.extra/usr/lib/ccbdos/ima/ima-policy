@@ -1,0 +1,5 @@
+# Seuls les fichiers signés (security.ima) par une clé du trousseau _ima
+# s'exécutent ou se projettent en mémoire exécutable. La mémoire anonyme
+# n'a pas de fichier : IMA ne la contrôle pas.
+appraise func=BPRM_CHECK appraise_type=imasig
+appraise func=MMAP_CHECK mask=MAY_EXEC appraise_type=imasig

@@ -1,0 +1,110 @@
+#!/bin/sh
+set -eu
+# IMA appraisal activé à chaud (mkosi.profiles/test, ima-setup) : seuls les fichiers signés
+# par la clé de l'image s'exécutent, la mémoire anonyme reste exécutable, le trousseau
+# _ima n'accepte plus de clé. Chaque cas est d'abord exécuté avant activation (témoin).
+
+w=/var/tmp/ima
+mkdir -p "$w"
+
+allowed() {
+    "$@" >/dev/null 2>&1 || { echo "refusé à tort : $*"; exit 1; }
+    echo "autorisé : $*"
+}
+denied() {
+    if "$@" >/dev/null 2>&1; then echo "autorisé à tort : $*"; exit 1; fi
+    echo "refusé : $*"
+}
+
+# Copies sans security.ima (cp ne garde pas les attributs étendus par défaut)
+for d in /tmp /dev/shm "$w"; do cp /usr/bin/true "$d/unsigned"; done
+cp /usr/lib/x86_64-linux-gnu/libz.so.1 "$w/unsigned.so"
+# Copie qui garde la signature, et la même modifiée d'un octet
+cp --preserve=xattr /usr/bin/true "$w/signed"
+cp --preserve=xattr /usr/bin/true "$w/modified"
+printf x >>"$w/modified"
+# Fausse clé de root, et un binaire signé avec elle
+openssl req -x509 -newkey rsa:2048 -nodes -keyout "$w/fake.key" -out "$w/fake.crt" \
+    -subj /CN=ima-fake -days 1 -addext keyUsage=digitalSignature 2>/dev/null
+openssl x509 -in "$w/fake.crt" -outform der -out "$w/fake.der"
+cp /usr/bin/true "$w/fake-signed"
+evmctl ima_sign --hashalgo sha256 --key "$w/fake.key" --keyid-from-cert "$w/fake.crt" "$w/fake-signed" >/dev/null
+evmctl ima_verify --key "$w/fake.der" "$w/fake-signed" >/dev/null
+
+memfd_exec() {
+    python3 -c '
+import os
+fd = os.memfd_create("x")
+os.write(fd, open("/usr/bin/true", "rb").read())
+os.execv(f"/proc/self/fd/{fd}", ["x"])
+'
+}
+# LD_PRELOAD refusé n'est pas fatal : ld.so l'ignore avec un message
+preload() {
+    ! LD_PRELOAD="$w/unsigned.so" /usr/bin/true 2>&1 | grep -q 'cannot be preloaded'
+}
+# mov eax, 42 ; ret, en mémoire anonyme : mmap RWX, puis mmap RW + mprotect RX (JIT)
+anon_exec() {
+    python3 -c '
+import ctypes, mmap
+code = b"\xb8\x2a\x00\x00\x00\xc3"
+m = mmap.mmap(-1, mmap.PAGESIZE, prot=mmap.PROT_READ | mmap.PROT_WRITE | mmap.PROT_EXEC)
+m.write(code)
+assert ctypes.CFUNCTYPE(ctypes.c_int)(ctypes.addressof(ctypes.c_char.from_buffer(m)))() == 42
+libc = ctypes.CDLL(None, use_errno=True)
+libc.mmap.restype = ctypes.c_void_p
+libc.mmap.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_long]
+libc.mprotect.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int]
+p = libc.mmap(None, mmap.PAGESIZE, mmap.PROT_READ | mmap.PROT_WRITE, mmap.MAP_PRIVATE | mmap.MAP_ANONYMOUS, -1, 0)
+ctypes.memmove(p, code, len(code))
+assert libc.mprotect(p, mmap.PAGESIZE, mmap.PROT_READ | mmap.PROT_EXEC) == 0
+assert ctypes.CFUNCTYPE(ctypes.c_int)(p)() == 42
+'
+}
+
+echo "--- témoins, sans politique"
+for f in /tmp/unsigned /dev/shm/unsigned "$w/unsigned" "$w/signed" "$w/modified" "$w/fake-signed"; do
+    allowed "$f"
+done
+allowed /lib64/ld-linux-x86-64.so.2 "$w/unsigned"
+allowed memfd_exec
+allowed preload
+allowed anon_exec
+failed_before=$(systemctl --failed --plain --no-legend)
+
+echo "--- activation"
+/usr/lib/ccbdos/ima/ima-setup
+
+denied /tmp/unsigned
+denied /dev/shm/unsigned
+denied "$w/unsigned"
+denied /lib64/ld-linux-x86-64.so.2 "$w/unsigned"
+denied memfd_exec
+denied preload
+denied "$w/modified"
+# Même contenu, même signature que /usr/bin/true : accepté où qu'il soit (à documenter)
+allowed "$w/signed"
+allowed /usr/bin/true
+allowed anon_exec
+
+echo "--- trousseau"
+ring=$(keyctl search @s keyring _ima)
+# Refus attendu de la restriction : signataire absent du trousseau intégré (ENOKEY) ou
+# signature invalide (EKEYREJECTED). La même clé entre plus bas dans un trousseau libre
+if out=$(keyctl padd asymmetric fake "$ring" <"$w/fake.der" 2>&1); then echo "clé ajoutée à _ima"; exit 1; fi
+echo "$out" | grep -qE 'Required key not available|rejected' || { echo "refus inattendu : $out"; exit 1; }
+echo "refusé : clé ajoutée à _ima ($out)"
+# Un second trousseau _ima remplace le premier dans la session (même nom) : IMA garde
+# celui qu'il a trouvé. @u n'est pas utilisable : hors de la session, root n'y écrit pas
+other=$(keyctl newring _ima @s)
+keyctl padd asymmetric fake "$other" <"$w/fake.der" >/dev/null
+denied "$w/fake-signed"
+
+echo "--- politique et système"
+# Sans CONFIG_IMA_WRITE_POLICY, le fichier disparaît après la première écriture
+[ ! -e /sys/kernel/security/ima/policy ] || { echo "politique encore modifiable"; exit 1; }
+sleep 10
+failed_after=$(systemctl --failed --plain --no-legend)
+[ "$failed_after" = "$failed_before" ] || { echo "unités en échec après activation :"; echo "$failed_after"; exit 1; }
+# Refus IMA : enregistrements d'audit, absents de journalctl -k
+journalctl -b -g 'appraise_data' --no-pager | tail -n 5 || true

@@ -11,6 +11,11 @@ Tests: persistence, homed-account
 Depends:
 Restrictions: needs-root, isolation-machine, allow-stderr, needs-reboot
 
+# IMA appraisal activé à chaud, irréversible jusqu'au redémarrage : VM neuve ensuite
+Tests: ima-appraisal
+Depends:
+Restrictions: needs-root, isolation-machine, allow-stderr, breaks-testbed
+
 # Change les slots de /var : VM neuve ensuite
 Tests: var-key-rotation
 Depends:

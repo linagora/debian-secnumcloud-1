@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Signature IMA de chaque fichier de l'arbre (attribut security.ima), avec la clé
+# de la racine verity. Expérimentation IMA appraisal, profil test seulement.
+# Lancé en dernier par mkosi.finalize : un fichier modifié ensuite perd sa signature.
+# Écrire security.ima demande CAP_SYS_ADMIN : build docker (root), pas srv.
+
+set -eu -o pipefail
+
+keys="$SRCDIR/${UPDATE_KEYS:-.}"
+
+# Certificat chargé dans le trousseau _ima par ima-setup
+install -d "$BUILDROOT/usr/lib/ccbdos/ima"
+openssl x509 -in "$keys/mkosi.crt" -outform der -out "$BUILDROOT/usr/lib/ccbdos/ima/ima.der"
+
+evmctl ima_sign --hashalgo sha256 --key "$keys/mkosi.key" --keyid-from-cert "$keys/mkosi.crt" \
+    --recursive "$BUILDROOT" >/dev/null
+
+# evmctl continue après une erreur : contrôle sur un binaire (ima_verify lit un certificat DER)
+evmctl ima_verify --key "$BUILDROOT/usr/lib/ccbdos/ima/ima.der" "$BUILDROOT/usr/bin/true" >/dev/null \
+    || { echo "security.ima absent ou invalide sur /usr/bin/true : build en root (docker) ?" >&2; exit 1; }
