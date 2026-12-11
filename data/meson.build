@@ -70,3 +70,9 @@ configure_file(
 )
 
 subdir('icons')
+
+# CCBDos: skip gnome-initial-setup in the session of the installer drive
+install_data('gnome-initial-setup-installer.conf',
+    rename: '50-gnome-setup.conf',
+    install_dir: systemd_userunitdir / 'gnome-initial-setup.service.d',
+)
