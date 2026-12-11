@@ -124,3 +124,4 @@ just vm-start os-ccbdos-usb
 
 - gnome-setup is in the root of the drive, so the installed workstation also holds it. It does not start there: its unit requires `ccbdos.installer` on the kernel command line.
 - The graphical installer has no network page.
+- `timedatectl` shows `Time zone: n/a` on a workstation whose time zone came from a `firstboot.timezone` credential (graphical or text installer). The time zone is applied: `systemd-firstboot` writes the relative link `../../usr/share/zoneinfo/<zone>` in `/var/etc/localtime`, which `systemd-timedated` does not parse. `timedatectl set-timezone` rewrites the link and fixes the display.
