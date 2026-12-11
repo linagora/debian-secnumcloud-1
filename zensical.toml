@@ -70,6 +70,8 @@ nav = [
             "adr/0015-bundle-system-users-userdb.md",
             "adr/0016-usb-installer-uki-profiles.md",
             "adr/0017-separate-workstation-installer-uki.md",
+            "adr/0018-graphical-installer-gnome-setup.md",
+            "adr/0019-installer-bundle-drive-only.md",
         ] },
     ] },
     { "R&D journal" = [
@@ -78,6 +80,7 @@ nav = [
         "rd-journal/2026-12-09-sysinstall.md",
         "rd-journal/2026-12-10-usb-installer.md",
         "rd-journal/2026-12-10-station-uki.md",
+        "rd-journal/2026-12-11-graphical-installer.md",
         "rd-journal/2026-12-11-secure-boot-db-pcr7.md",
     ] },
 ]
