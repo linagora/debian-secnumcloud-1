@@ -117,6 +117,7 @@ A thief who boots the workstation reaches GDM with `/var` unlocked by the TPM2. 
 
 - the links are part of the signed root: the workstation cannot redirect anything that was not redirected at build time;
 - the list is `usr/lib/tmpfiles.d/01-var-etc.conf`; default contents are in `/usr/share/factory/var/etc/` and copied to `/var/etc` at boot if missing;
+- on `desktop`, `/etc/colord` is a link to `/var/etc/colord`, shipped in the profile (`mkosi.extra/etc/colord`) because the directory does not exist at build time; `usr/lib/tmpfiles.d/01-var-etc-desktop.conf` creates `/var/etc/colord` at boot, before `colord.service` (`ConfigurationDirectory=colord`) starts;
 - the build fails (`finalize-tmpfiles-etc`) if a package would create something in `/etc` without a redirection;
 - `systemd-hostnamed`, `systemd-timedated`, `systemd-localed` and `systemd-firstboot` write to `/var/etc`;
 - a bundle redirects its own entries the same way: the links are in its confext, signed with the same key, and merged over `/etc` with a read-only overlay ([ADR-0014](../adr/0014-bundle-writable-etc-confext.md), [Extensions](../administration/extensions.md#writable-etc-entries)).
