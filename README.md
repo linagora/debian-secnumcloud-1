@@ -1,3 +1,13 @@
+# gnome-setup, CCBDos fork
+
+> This branch (`gnome-setup-ccbdos` of
+> <https://github.com/linagora/debian-secnumcloud-1>) is the `utah` branch of
+> hanthor/gnome-setup with the patches of the CCBDos installer (ADR-0018 of that
+> repository). It is never merged into `main`. The image installs it as the
+> `ccbdos-gnome-setup` package: `just deb` builds the package of the current
+> commit in a Debian forky container (`ccbdos/`), then `just gnome-setup-publish`
+> in the main repository publishes it and prints the pin.
+
 # gnome-setup
 
 > **This is a mirror.** The upstream project is

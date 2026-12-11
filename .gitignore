@@ -3,3 +3,6 @@
 .bstproject.yaml
 .cargo/
 vendor/
+
+# Paquets construits par just deb
+/ccbdos/out/
