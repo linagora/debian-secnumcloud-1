@@ -35,6 +35,62 @@ pub fn set_post_install_unit(unit: Option<String>) {
     let _ = POST_INSTALL_UNIT.set(unit.filter(|u| !u.is_empty()));
 }
 
+/// Partition definitions passed to systemd-sysinstall (`[page:installer] definitions=` in
+/// pages.conf), the built-in GNOME OS definitions otherwise. The scheme page can replace it.
+static DEFINITIONS: Mutex<Option<String>> = Mutex::new(None);
+
+/// Kernel image to install (`[page:installer] kernel-image=`, `{IMAGE_VERSION}` replaced from os-release),
+/// the GNOME OS installer ESP otherwise.
+static KERNEL_IMAGE_GLOB: OnceLock<Option<String>> = OnceLock::new();
+
+/// Credentials installed on the target system by systemd-sysinstall (id, base64 value).
+static CREDENTIALS: Mutex<Vec<(String, String)>> = Mutex::new(Vec::new());
+
+pub fn set_definitions(dir: Option<String>) {
+    *DEFINITIONS.lock().unwrap() = dir.filter(|d| !d.is_empty());
+}
+
+pub fn definitions() -> String {
+    DEFINITIONS.lock().unwrap().clone().unwrap_or_else(|| REPART_DEFINITIONS_DIR.to_string())
+}
+
+pub fn set_kernel_image_glob(pattern: Option<String>) {
+    let _ = KERNEL_IMAGE_GLOB.set(pattern.filter(|p| !p.is_empty()));
+}
+
+/// Add or replace a credential for the target system. `value` is the base64 encoded content.
+pub fn set_credential(id: &str, value: String) {
+    let mut credentials = CREDENTIALS.lock().unwrap();
+    credentials.retain(|(existing, _)| existing != id);
+    credentials.push((id.to_string(), value));
+}
+
+fn kernel_image() -> Option<String> {
+    if let Some(Some(pattern)) = KERNEL_IMAGE_GLOB.get() {
+        // The ESP is usually readable by root only: the path is built, not looked up, and
+        // systemd-sysinstall (root) opens it.
+        let path = match image_version() {
+            Some(version) => pattern.replace("{IMAGE_VERSION}", &version),
+            None if pattern.contains("{IMAGE_VERSION}") => {
+                error!("No IMAGE_VERSION in /etc/os-release for {pattern}");
+                return None;
+            }
+            None => pattern.clone(),
+        };
+        log::info!("Use kernel image at {path}");
+        return Some(path);
+    }
+    KERNEL_IAMGE_PATH.clone()
+}
+
+fn image_version() -> Option<String> {
+    let content = std::fs::read_to_string("/etc/os-release").ok()?;
+    content.lines().find_map(|line| {
+        let value = line.trim().strip_prefix("IMAGE_VERSION=")?;
+        Some(value.trim_matches(['"', '\'']).to_string())
+    })
+}
+
 pub fn installed_node() -> Option<String> {
     INSTALLED_NODE.lock().unwrap().clone()
 }
@@ -181,8 +237,9 @@ impl SysInstall {
             &mut zlink::unix::connect(SOCKET_PATH).await?
         };
 
-        let mut stream =
-            connection.list_candidate_devices(&[REPART_DEFINITIONS_DIR], Some(true)).await?;
+        let definitions = definitions();
+        let definitions = [definitions.as_str()];
+        let mut stream = connection.list_candidate_devices(&definitions, Some(true)).await?;
 
         while let Some(result) = stream.next().await {
             let reply = match result {
@@ -236,17 +293,31 @@ impl SysInstall {
         };
 
         let node = disk.node();
+        let definitions = definitions();
+        let kernel_image = kernel_image();
+        let credentials: Vec<systemd_sysinstall::Credential> = CREDENTIALS
+            .lock()
+            .unwrap()
+            .iter()
+            .map(|(id, value)| systemd_sysinstall::Credential { id: id.clone(), value: value.clone() })
+            .collect();
+        log::info!(
+            "Installing to {node} with definitions {definitions}, kernel {kernel_image:?}, credentials {:?}",
+            credentials.iter().map(|c| c.id.as_str()).collect::<Vec<_>>()
+        );
 
+        let definitions = [definitions.as_str()];
         let mut stream = connection
             .run_with_progress(
-                &node,                        // node
-                &[REPART_DEFINITIONS_DIR],    // definitions
-                erase,                        // erase
-                KERNEL_IAMGE_PATH.as_deref(), // kernel_image
-                true,                         // variables
-                Some(true),                   // copy_locale
-                Some(true),                   // copy_timezone
-                Some(true),                   // copy_keymap
+                &node,                    // node
+                &definitions,             // definitions
+                erase,                    // erase
+                kernel_image.as_deref(),  // kernel_image
+                true,                     // variables
+                Some(true),               // copy_locale
+                Some(true),               // copy_keymap
+                Some(true),               // copy_timezone
+                (!credentials.is_empty()).then_some(credentials.as_slice()), // credentials
             )
             .await?;
 

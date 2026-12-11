@@ -25,6 +25,7 @@ pub trait SysInstall {
         #[zlink(rename = "copyLocale")] copy_locale: Option<bool>,
         #[zlink(rename = "copyKeymap")] copy_keymap: Option<bool>,
         #[zlink(rename = "copyTimezone")] copy_timezone: Option<bool>,
+        credentials: Option<&[Credential]>,
     ) -> zlink::Result<impl Stream<Item = zlink::Result<Result<RunOutput, SysInstallError>>>>;
 
     /// Return a list of candidate block devices, i.e. that support partition scanning and other requirements for successful operation.
@@ -34,6 +35,15 @@ pub trait SysInstall {
         definitions: &[&str],
         subscribe: Option<bool>,
     ) -> zlink::Result<impl Stream<Item = zlink::Result<Result<CandidateDevice, SysInstallError>>>>;
+}
+
+/// A credential to install to target OS (systemd 262).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct Credential {
+    /// The id of the credential.
+    pub id: String,
+    /// The value of the credential in base64 encoding.
+    pub value: String,
 }
 
 /// Output parameters for the Run method.
