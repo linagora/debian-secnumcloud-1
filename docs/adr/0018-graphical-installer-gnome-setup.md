@@ -1,4 +1,4 @@
-# ADR-0016: Graphical installer with gnome-setup, homed account passed as a credential
+# ADR-0018: Graphical installer with gnome-setup, homed account passed as a credential
 
 - **Status**: Proposed
 - **Date**: 2026-12-11
@@ -7,7 +7,7 @@
 
 ## Context
 
-The USB installer drive ([ADR-0014](0014-usb-installer-uki-profiles.md), [ADR-0015](0015-separate-workstation-installer-uki.md))
+The USB installer drive ([ADR-0016](0016-usb-installer-uki-profiles.md), [ADR-0017](0017-separate-workstation-installer-uki.md))
 runs `systemd-sysinstall` in text mode on the console. OSD-P1-01 asks for a GNOME installer (INS-02). The installer must
 offer: disk choice, confirmation before erasing, partition scheme (`standard` or `home-separe`, [ADR-0006](0006-repart-scheme-layout.md)),
 language, keyboard, timezone, the recovery key of the encrypted `/var` shown once, a `systemd-homed` account and the network.
@@ -89,10 +89,10 @@ Creating the account with gnome-initial-setup at the first boot of the workstati
 - The workstation keeps `systemd-homed-firstboot`: it creates the account from the credential, and still asks on the
   console when an image is written without the installer (`just vm-create`).
 - The installer session is the GDM initial-setup session. It needs `gnome-initial-setup`, which is shipped in the
-  installer bundle only (ADR-0017). Its user, `gnome-initial-setup`, is a GDM dynamic user, absent from `/etc/passwd`.
+  installer bundle only (ADR-0019). Its user, `gnome-initial-setup`, is a GDM dynamic user, absent from `/etc/passwd`.
 - The recovery key is not shown in the graphical installer. Showing it there needs `/var` created by
   `systemd-sysinstall` (definitions without `FactoryReset=` for the installer), TPM2 sealing from the live system, and
   the CryptEnroll socket opened to the session user (Debian ships it with `SocketMode=0644`). To revisit later.
 - The GNOME Shell JIT, shared by the installer session and the workstation, is an IPE question of its own, not
   related to this choice.
-- Where the installer files live, and why the installer user is not on the workstation: [ADR-0017](0017-installer-bundle-drive-only.md).
+- Where the installer files live, and why the installer user is not on the workstation: [ADR-0019](0019-installer-bundle-drive-only.md).
