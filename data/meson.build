@@ -76,3 +76,20 @@ install_data('gnome-initial-setup-installer.conf',
     rename: '50-gnome-setup.conf',
     install_dir: systemd_userunitdir / 'gnome-initial-setup.service.d',
 )
+
+# CCBDos: marks the first boot as done (started by the last page of the initial-setup mode)
+install_data('ccbdos-firstboot-done.service',
+    install_dir: systemd_systemunitdir,
+)
+
+# CCBDos: no console account wizard, gnome-setup creates the account
+install_data('systemd-homed-firstboot-gnome-setup.conf',
+    rename: '50-gnome-setup.conf',
+    install_dir: systemd_systemunitdir / 'systemd-homed-firstboot.service.d',
+)
+
+# CCBDos: short stop of the gnome-initial-setup session (data/gnome-session-initial-setup-stop.conf)
+install_data('gnome-session-initial-setup-stop.conf',
+    rename: '50-ccbdos-stop.conf',
+    install_dir: systemd_userunitdir / 'gnome-session-manager@gnome-initial-setup.service.d',
+)

@@ -1,0 +1,87 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+using Gtk 4.0;
+using Adw 1;
+
+// CCBDos: first account of the workstation, a systemd-homed account with an encrypted home (src/page/user/mod.rs)
+template $SetupUserPage : $SetupBasePage {
+  title: _("Account");
+
+  can-pop: true;
+  ready: false;
+  next => $next() swapped;
+
+  child: Adw.StatusPage {
+    title: _("Create Your Account");
+    description: _("Your files are stored in an encrypted home, unlocked by your password. A security key can be added to sign in.");
+    icon-name: "avatar-default-symbolic";
+
+    Gtk.Box {
+      orientation: vertical;
+      spacing: 12;
+
+      Gtk.ListBox {
+        selection-mode: none;
+
+        Adw.EntryRow real_name_row {
+          title: _("Full Name");
+          changed => $real_name_changed() swapped;
+        }
+
+        Adw.EntryRow user_name_row {
+          title: _("User Name");
+          changed => $update_ready() swapped;
+        }
+
+        styles [ "boxed-list" ]
+      }
+
+      Gtk.ListBox {
+        selection-mode: none;
+
+        Adw.PasswordEntryRow password_row {
+          title: _("Password");
+          changed => $update_ready() swapped;
+        }
+
+        Adw.PasswordEntryRow confirm_row {
+          title: _("Confirm Password");
+          changed => $update_ready() swapped;
+          entry-activated => $next() swapped;
+        }
+
+        styles [ "boxed-list" ]
+      }
+
+      Gtk.ListBox {
+        selection-mode: none;
+
+        Adw.SwitchRow fido2_row {
+          title: _("Security Key");
+          subtitle: _("Enroll a FIDO2 security key. Touch it when it blinks.");
+          notify::active => $update_ready() swapped;
+        }
+
+        Adw.PasswordEntryRow pin_row {
+          title: _("Security Key PIN");
+          visible: bind fido2_row.active;
+          changed => $update_ready() swapped;
+        }
+
+        styles [ "boxed-list" ]
+      }
+
+      Gtk.Label status_label {
+        visible: false;
+        wrap: true;
+        xalign: 0;
+      }
+
+      Gtk.Label error_label {
+        visible: false;
+        wrap: true;
+        xalign: 0;
+        styles [ "error" ]
+      }
+    }
+  };
+}

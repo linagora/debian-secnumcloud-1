@@ -2,8 +2,10 @@
 Description=GNOME Setup
 RefuseManualStart=true
 RefuseManualStop=true
-# CCBDos : installer UKI profile of the USB drive only
-ConditionKernelCommandLine=ccbdos.installer
+# CCBDos: installer UKI profile of the USB drive, or first boot of the workstation (marker written by
+# ccbdos-firstboot-done.service at the end of the wizard). One of the two is enough.
+ConditionKernelCommandLine=|ccbdos.installer
+ConditionPathExists=|!/var/lib/ccbdos/firstboot-done
 
 BindsTo=gnome-session.target
 After=gnome-session.target

@@ -77,6 +77,17 @@ pub fn in_session() -> bool {
     })
 }
 
+/// CCBDos: `ccbdos.installer` on the kernel command line marks the installer of the USB drive. Without it,
+/// gnome-setup runs at the first boot of the installed workstation (mode `initial-setup`).
+pub fn is_installer() -> bool {
+    static ONCE: OnceLock<bool> = OnceLock::new();
+    *ONCE.get_or_init(|| {
+        std::fs::read_to_string("/proc/cmdline")
+            .map(|cmdline| cmdline.split_whitespace().any(|word| word == "ccbdos.installer"))
+            .unwrap_or(false)
+    })
+}
+
 pub fn is_demo() -> bool {
     static ONCE: OnceLock<bool> = OnceLock::new();
     *ONCE.get_or_init(|| {
