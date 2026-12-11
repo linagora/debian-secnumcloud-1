@@ -73,6 +73,7 @@ nav = [
         "rd-journal/index.md",
         "rd-journal/template.md",
         "rd-journal/2026-12-09-sysinstall.md",
+        "rd-journal/2026-12-11-secure-boot-db-pcr7.md",
     ] },
 ]
 
