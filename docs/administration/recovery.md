@@ -47,5 +47,5 @@ sets none.
 ## TPM
 
 Both recovery profiles are built with `SignExpectedPcr=no`: mkosi signs the expected PCR 11 policy of
-the normal entry only. A secret sealed in the TPM against that signed policy (disk encryption, later)
-is not released when the machine boots a recovery entry.
+the normal entry only. A secret sealed in the TPM against that signed policy (the `/var` and `/home` keys,
+[ADR-0009](../adr/0009-tpm2-pcr-policy.md)) is not released when the machine boots a recovery entry.
