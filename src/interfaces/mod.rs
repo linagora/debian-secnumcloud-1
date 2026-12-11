@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 
 mod crypt_enroll;
+mod homectl;
 mod localed;
 mod shutdown;
 mod sysinstall;
@@ -8,6 +9,7 @@ mod systemd_manager;
 mod timedated;
 
 pub use crypt_enroll::{has_tpm2, installed_luks_node, CryptEnroll};
+pub use homectl::{create_account, start_unit, valid_user_name, NewAccount};
 pub use localed::LocaledProxy;
 pub use shutdown::Shutdown;
 pub use sysinstall::{

@@ -13,9 +13,9 @@ use log::{error, warn};
 use crate::models::keyboard::KeyboardModel;
 use crate::models::language::{Language, LanguageModel};
 use crate::page::{
-    BasePage, BasePageExt, DonePage, EulaPage, InstallerPage, KeyboardPage, LanguagePage,
+    BasePage, BasePageExt, DonePage, EulaPage, FirstbootDonePage, InstallerPage, KeyboardPage, LanguagePage,
     PartitionScheme, PartitionSchemePage, PassphrasePage, PrereleasePage, RecoveryKeyPage,
-    TimezonePage, WelcomePage,
+    TimezonePage, UserPage, WelcomePage,
 };
 
 use crate::config::PAGES_CONFIG_DIR;
@@ -132,8 +132,13 @@ mod imp {
                 key_file.string("page:installer", "kernel-image").ok().map(Into::into),
             );
 
-            // TODO: get from env
-            let mode = "live-initial-setup";
+            // CCBDos: installer on the USB drive, account creation at the first boot of the workstation
+            let mode = if crate::is_installer() {
+                "live-initial-setup"
+            } else {
+                "initial-setup"
+            };
+            log::info!("Running in mode {mode}");
 
             if let Ok(config_pages) = key_file.string_list("modes", mode) {
                 let config_pages = config_pages.into_iter().flat_map(|name| {
@@ -243,6 +248,9 @@ mod imp {
                 "prerelease-warning" => PrereleasePage::new()?.upcast(),
                 "eula" => EulaPage::new()?.upcast(),
                 "try-or-install" => WelcomePage::new().upcast(),
+                // CCBDos: first boot of the workstation, homed account then end of the wizard
+                "user" => UserPage::new().upcast(),
+                "initial-setup-done" => FirstbootDonePage::new().upcast(),
                 page_name => {
                     warn!("Pages config contains unsupported page `{page_name}`");
                     return None;

@@ -1,0 +1,38 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+using Gtk 4.0;
+using Adw 1;
+
+// CCBDos: last page of the first boot (mode initial-setup), src/page/firstboot_done/mod.rs
+template $SetupFirstbootDonePage : $SetupBasePage {
+  title: _("Done");
+
+  can-next: false;
+  can-pop: false;
+
+  child: Adw.StatusPage {
+    title: _("All Set");
+    description: bind $apply_osinfo(_("{os_name} is ready. Sign in with your new account.")) as <string>;
+    icon-name: "ready-to-go";
+
+    Gtk.Box {
+      orientation: vertical;
+      spacing: 12;
+
+      Gtk.Button start_btn {
+        label: _("_Start Using the Computer");
+        use-underline: true;
+        halign: center;
+        clicked => $on_start() swapped;
+        styles [ "pill", "suggested-action" ]
+      }
+
+      Gtk.Label error_label {
+        visible: false;
+        wrap: true;
+        styles [ "error" ]
+      }
+    }
+
+    styles [ "larger-art" ]
+  };
+}

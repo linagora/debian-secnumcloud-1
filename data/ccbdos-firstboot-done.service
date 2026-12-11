@@ -1,0 +1,11 @@
+# CCBDos: started by the last page of gnome-setup at the first boot of the workstation (mode initial-setup).
+# The marker ends the first boot wizard: the next boots do not run it. polkit lets the initial-setup account
+# start this unit while the marker is absent (20-gnome-setup.rules).
+[Unit]
+Description=Mark the First Boot of the Workstation as Done
+ConditionPathExists=!/var/lib/ccbdos/firstboot-done
+
+[Service]
+Type=oneshot
+ExecStart=mkdir -p /var/lib/ccbdos
+ExecStart=touch /var/lib/ccbdos/firstboot-done
