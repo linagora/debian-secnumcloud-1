@@ -18,7 +18,8 @@
 # puis ne laisse dans la confext que les liens.
 #
 # Le reste du /etc du bundle est perdu. Le build échoue plutôt que de casser le
-# bundle sur la machine : utilisateur système ajouté, ou fichier ajouté à /etc
+# bundle sur la machine : utilisateur système ajouté sans fiche userdb
+# (generate-userdb), ou fichier ajouté à /etc
 # qui n'est ni redirigé ni listé dans mkosi.images/<bundle>/etc-drop.conf
 # (perte acceptée, avec sa raison en commentaire).
 
@@ -89,20 +90,25 @@ covered() {
 }
 
 # Utilisateurs et groupes ajoutés à core : écrits dans /etc/passwd et /etc/group au
-# build, perdus avec /etc. Le service ou la commande qui les attend ne marche pas.
+# build, perdus avec /etc. Ils doivent avoir leur fiche userdb dans la sysext
+# (/usr/lib/userdb/<nom>.user ou .group, écrite par generate-userdb), sinon le
+# service ou la commande qui les attend ne marche pas.
 check_users() {
-    local db name errors=0
+    local db ext name errors=0
 
     for db in passwd group; do
         [[ -f "$ETC/$db" ]] || continue
+        ext=user
+        [[ "$db" == group ]] && ext=group
         while IFS=: read -r name _; do
             grep -q "^$name:" "$CORE/etc/$db" && continue
-            echo "ERREUR : /etc/$db : '$name' ajouté par un paquet du bundle, perdu sur la machine" >&2
+            [[ -f "$BUILDROOT/usr/lib/userdb/$name.$ext" ]] && continue
+            echo "ERREUR : /etc/$db : '$name' ajouté par un paquet du bundle, sans fiche userdb" >&2
             errors=1
         done <"$ETC/$db"
     done
     if ((errors)); then
-        echo "  Utilisateurs et groupes système d'un bundle non pris en charge : retirer le paquet." >&2
+        echo "  Lancer generate-userdb dans mkosi.images/<bundle>/mkosi.postinst (voir devel)." >&2
     fi
     return "$errors"
 }

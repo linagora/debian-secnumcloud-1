@@ -66,6 +66,7 @@ nav = [
             "adr/0011-tpm2-pcr-policy.md",
             "adr/0012-update-server-release-keys.md",
             "adr/0014-bundle-writable-etc-confext.md",
+            "adr/0015-bundle-system-users-userdb.md",
         ] },
     ] },
     { "R&D journal" = [

@@ -10,3 +10,9 @@ finalize-sysupdate
 # La base dpkg passe dans /usr, avant que l'image disque et les extensions
 # ne s'installent par dessus
 finalize-dpkg
+
+# Référence de generate-userdb : les bundles sont construits sur cet arbre et
+# changent en fiches userdb les utilisateurs qu'ils ajoutent. passwd et group
+# seulement, pas shadow.
+mkdir -p "$BUILDROOT/usr/share/factory/etc"
+cp "$BUILDROOT/etc/passwd" "$BUILDROOT/etc/group" "$BUILDROOT/usr/share/factory/etc/"

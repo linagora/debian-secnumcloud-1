@@ -1,0 +1,9 @@
+#!/bin/bash
+# Copyright (C) 2026 Alexandre Pujol <alexandre@pujol.io>
+# SPDX-License-Identifier: LGPL-2.1-or-later
+
+# Fiches userdb des utilisateurs système ajoutés par le bundle (systemd-coredump)
+
+set -eu -o pipefail
+
+generate-userdb
