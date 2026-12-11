@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # UKI de la clé d'installation : l'UKI du poste (construite par mkosi) plus les profils de la clé
-# (mkosi.installer/uki-profiles/), ajoutés après les siens (ADR-0015).
+# (mkosi.installer/uki-profiles/), ajoutés après les siens (ADR-0017).
 # Chaque profil ajoute une section .profile et une .cmdline (cmdline de base + la sienne), comme mkosi
 # et ukify --join-profile. Les sections du poste et son .pcrsig restent tels quels. La sortie n'est pas
 # signée : sbsign ensuite (build-installer-image).

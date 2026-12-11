@@ -1,4 +1,4 @@
-# ADR-0015: Separate workstation and installer UKIs
+# ADR-0017: Separate workstation and installer UKIs
 
 - **Status**: Proposed
 - **Date**: 2026-12-10
@@ -7,7 +7,7 @@
 
 ## Context
 
-[ADR-0014](0014-usb-installer-uki-profiles.md) adds the `live` and `install` UKI profiles to the `desktop` and
+[ADR-0016](0016-usb-installer-uki-profiles.md) adds the `live` and `install` UKI profiles to the `desktop` and
 `baremetal` image. The USB drive and the installed workstation boot the same UKI, which sysupdate also delivers.
 Every workstation therefore has the `Live System` entry (root shell without password) and the `Install CCBDos`
 entry (`systemd-sysinstall`, which can erase the disk). `/var` stays locked, but someone at the console can

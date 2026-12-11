@@ -7,7 +7,7 @@
 ## Goal
 
 Build a UKI for the USB drive with the `live` and `install` profiles, and a UKI for the workstation without
-them, both for the same root ([ADR-0015](../adr/0015-separate-workstation-installer-uki.md)). An installed
+them, both for the same root ([ADR-0017](../adr/0017-separate-workstation-installer-uki.md)). An installed
 workstation must not show `Live System` or `Install CCBDos`.
 
 ## Experiment
@@ -46,4 +46,4 @@ workstation must not show `Live System` or `Install CCBDos`.
 ## Next steps
 
 - Check `build-installer-uki` when ukify changes the layout of multi-profile UKIs.
-- Remove `KERNEL_INSTALL_CONF_ROOT=/boot` with systemd 263 (ADR-0014).
+- Remove `KERNEL_INSTALL_CONF_ROOT=/boot` with systemd 263 (ADR-0016).

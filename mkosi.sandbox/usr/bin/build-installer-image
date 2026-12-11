@@ -1,5 +1,5 @@
 #!/bin/bash
-# Image de la clé d'installation (profil usb), lancé par mkosi.postoutput (ADR-0015).
+# Image de la clé d'installation (profil usb), lancé par mkosi.postoutput (ADR-0017).
 # Copie du disque du poste dont l'ESP reçoit :
 # - /EFI/Linux/ : l'UKI de la clé (profils live et install en plus), signée par la même clé Secure Boot
 # - /EFI/CCBDos-station/ : l'UKI du poste, hors du menu, installée par ccbdos-sysinstall
