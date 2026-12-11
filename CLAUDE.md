@@ -21,8 +21,10 @@ Documentation site: <https://linagora.github.io/debian-secnumcloud-1/>, built fr
 | `mkosi.images/core/mkosi.extra/usr/lib/repart.sysinstall.d/`, `.../ccbdos/repart/` | installer schemes: `standard`, `home-separe` (copies of `repart.d/`, keep identical) |
 | `mkosi.images/core/mkosi.extra/usr/lib/sysupdate.d/` | A/B update transfers (root, verity, signature, UKI); bundle transfers are written by `finalize-sysupdate`; `@UPDATE_URL@` replaced at build |
 | `mkosi.initrd.conf/` | initrd configuration |
+| `mkosi.installer/` | USB installer drive (`desktop`, `baremetal`): UKI profiles `live` and `install`, `loader.conf` (ADR-0016) |
+| `mkosi.images/core/mkosi.extra/etc/fstab` | `/var` and `/root` mounts (ADR-0013); the kernel command line mounts nothing |
 | `mkosi.finalize`, `mkosi.sandbox/usr/bin/` | build-time scripts run on the final tree (`/etc` redirections, update server URL and public key) |
-| `mkosi.postoutput` | after the build: `SHA256SUMS` and `SHA256SUMS.gpg` laid out for sysupdate; `dev-build` and `update-url` read by `just deploy` |
+| `mkosi.postoutput` | after the build: `SHA256SUMS` and `SHA256SUMS.gpg` laid out for sysupdate; `dev-build` and `update-url` read by `just deploy`; uncompressed `.raw` next to the `.raw.zst` for `mkosi burn` |
 | `Justfile` | every build, VM and cleanup command; its header documents them |
 | `scripts/package-inventory` | `just packages`: generates `docs/getting-started/image-contents.md` from the `*.dpkg-status` files of the last build |
 | `env/Dockerfile` | local build container |
@@ -43,6 +45,10 @@ just build [profiles] [docker|srv]   # profiles first, then location: just build
 just fetch                           # copy the last server build into mkosi.output/
 just packages [target]               # regenerate docs/getting-started/image-contents.md from the last build
 just vm-create [no-firstboot]        # VM from the last build in mkosi.output/
+just burn /dev/sdX                   # write the last build to a USB drive (installer)
+just vm-usb                          # VM os-ccbdos-usb: emulated USB drive and blank disk, to test the installer
+just vm-gui [name], vm-console [name] # screen or serial console of a VM (default os-ccbdos)
+just vm-destroy [name]               # delete a VM, its UEFI variables, TPM state and disks
 just clean [srv]                     # remove outputs, cache and mkosi tools tree
 just gpgkey [srv]                    # dev GPG key signing SHA256SUMS (srv: copy the local key)
 just tls [srv]                       # dev CA and certificate of serve-updates (srv: copy the CA)

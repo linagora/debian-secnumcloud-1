@@ -18,7 +18,7 @@ The workstation is a dedicated, hardened machine used by one administrator to co
 - **Use**: remote administration (SSH, web consoles) from a GNOME session. No general-purpose use.
 - **Hardware**: x86_64 laptops or desktops with UEFI Secure Boot and a TPM 2.0.
 - **Operating system**: an immutable Debian image built with mkosi. Every workstation runs the image that was built and signed; the workstation keeps its own state apart from it.
-- **Lifecycle**: the image is installed from a signed ISO, then replaced as a whole by A/B updates. Nothing is installed or changed by hand on the workstation (rule RG-01).
+- **Lifecycle**: the image is installed from a USB drive holding the signed image ([ADR-0016](../adr/0016-usb-installer-uki-profiles.md)), then replaced as a whole by A/B updates. Nothing is installed or changed by hand on the workstation (rule RG-01).
 
 ## Threat model
 
@@ -73,7 +73,7 @@ The boundary is the signature: what the firmware, `systemd-boot` and systemd acc
 | 7 | systemd-homed, FIDO2 | Thief reading the home directory; stolen password | Planned (AUT-01, FID-02) |
 | 8 | Signed extensions, IPE | Local attacker running or installing code | Planned (EXT-01, SEC-03) |
 
-- `/var` is a LUKS2 volume. The initrd opens it with the TPM2 (`/etc/crypttab` of the initrd) and mounts it (`systemd.mount-extra=/dev/mapper/var:/var:ext4:x-initrd.mount`), so the links to `/var/etc` work from the very start of the system.
+- `/var` is a LUKS2 volume. The initrd opens it with the TPM2 (`/etc/crypttab` of the initrd) and mounts it (`x-initrd.mount` entry in the `/etc/fstab` of the root, [ADR-0013](../adr/0013-var-mount-in-fstab.md)), so the links to `/var/etc` work from the very start of the system.
 - `/root` is a bind mount of `/var/roothome`. `/home` is a bind mount of `/var/home`, or a dedicated partition with the separate home scheme (see [Partition schemes](../installation/partition-schemes.md)).
 - The system journal is persistent and limited to 1 GB.
 - The partition is declared with `FactoryReset=yes`. A factory reset erases it and recreates it empty at the next boot, which brings the machine back to the state of the image.
