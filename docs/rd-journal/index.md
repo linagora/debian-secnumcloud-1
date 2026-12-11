@@ -13,3 +13,4 @@ The R&D journal records the experiments carried out on the project, **including 
 | Date | Topic | Outcome |
 |---|---|---|
 | 2026-12-09 | [ISO with mkosi and systemd-sysinstall](2026-12-09-sysinstall.md) | Partially works |
+| 2026-12-11 | [IMA appraisal instead of IPE](2026-12-11-ima-appraisal.md) | Works |
