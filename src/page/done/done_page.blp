@@ -10,8 +10,10 @@ template $SetupInstallDonePage : $SetupBasePage {
 
   child: Adw.StatusPage info {
     title: _("Installation Complete");
+    /* CCBDos: outside a session, the system runs from the USB drive. Restart is enabled once the drive is removed,
+       so that the computer boots the installed disk (src/page/done/mod.rs) */
     description: bind $in_session(_("{os_name} has been installed to this device. Reboot now to start using {os_name} or continue to test in this evaluation environment."),
-                                  _("{os_name} has been installed to this device. Reboot now to start using {os_name}"))
+                                  _("Remove the USB drive, then restart to start using {os_name}."))
                                         as <string>;
     icon-name: "ready-to-go";
 
@@ -28,7 +30,7 @@ template $SetupInstallDonePage : $SetupBasePage {
       }
 
       Gtk.Button reboot_btn {
-        label: _("_Reboot");
+        label: bind $in_session(_("_Reboot"), _("_Restart")) as <string>;
         use-underline: true;
         clicked => $on_reboot() swapped;
         styles [ "pill", "suggested-action" ]
