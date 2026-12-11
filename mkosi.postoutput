@@ -15,8 +15,3 @@ fi
 
 # Serveur inscrit dans l'image : just deploy et deploy-test vérifient qu'il correspond à la destination
 printf '%s\n' "$UPDATE_URL" >"$OUTPUTDIR/update-url"
-
-# Image de la clé d'installation (profil usb, desktop ou baremetal) : .usb.raw.zst, hors de SHA256SUMS
-if [[ " ${PROFILES:-} " == *" usb "* && "$(jq -r .Format "$MKOSI_CONFIG")" == disk ]]; then
-    build-installer-image
-fi

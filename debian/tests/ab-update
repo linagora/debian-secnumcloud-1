@@ -25,7 +25,6 @@ case "${AUTOPKGTEST_REBOOT_MARK:-}" in
     ;;
 updated)
     [ "$(image_version)" = "$(cat "$state/new")" ]
-    no_installer_entries
     entry=$(boot_entry "$(cat "$state/old")")
     echo "retour demandé sur : $entry"
     bootctl list --no-pager

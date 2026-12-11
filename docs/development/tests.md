@@ -87,10 +87,6 @@ just test                 # boots N, updates to N+1, goes back to N
 2. Select "Boot into Emergency Mode" in the boot menu.
 3. `systemctl is-system-running` prints `maintenance`.
 
-### Installer entries
-
-`installer-entries` checks that `bootctl list` has no `Live System` or `Install CCBDos` entry, and `ab-update` checks it again after the update. The test image is built without `usb`. On a workstation installed from the drive, check it by hand: `just build desktop,usb`, `just vm-usb`, install, then `bootctl list` on the installed system ([Installation](../installation/index.md#test-in-a-vm)).
-
 ## Tests that reboot
 
 Add `needs-reboot` to the `Restrictions` of the test. `/tmp/autopkgtest-reboot <mark>` stops the script, reboots the VM and runs the script again with `AUTOPKGTEST_REBOOT_MARK=<mark>`. Keep state in `/var` or in `$AUTOPKGTEST_ARTIFACTS`. A test that changes the system for the next ones also needs `breaks-testbed`.

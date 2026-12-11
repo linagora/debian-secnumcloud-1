@@ -10,18 +10,12 @@
 #   just clean [srv]                 remise à zéro : sorties, cache et outillage mkosi
 #   just shell [srv]                 shell de débogage (conteneur de build ou serveur)
 #   just vm-create [no-firstboot]    VM depuis le dernier build de mkosi.output
-#   just build desktop,usb           desktop + image de la clé d'installation (.usb.raw.zst)
-#   just burn /dev/sdX               écrit l'image de la clé du dernier build usb sur une clé USB
-#   just vm-usb                      VM démarrée sur une clé USB émulée, disque interne vierge (installation)
-#   just vm-gui [nom]                écran d'une VM (défaut os-ccbdos ; os-ccbdos-usb pour vm-usb), idem vm-console
-#   just vm-destroy [nom]            supprime une VM, ses variables EFI, son TPM et ses disques
 #   just gpgkey [srv]                clé GPG de dev qui signe SHA256SUMS (srv : copie la clé locale)
 #   just tls [srv]                   CA de dev et certificat de serve-updates (srv : copie la CA sur le serveur)
 #   just dev-setup                   crée les clés de dev manquantes (verity, GPG, CA de dev)
 #   just serve-updates               serveur de mise à jour local : https://192.168.122.1:8443/
 #   just release-keys                clés de publication (release/) : verity, Secure Boot, GPG
 #   just release cloudimg            build de publication d'une cible (clés release/, serveur du projet)
-#   just release desktop usb         idem, avec l'image de la clé d'installation (desktop, baremetal)
 #   just deploy cloudimg             publie le build release (compte ccbdos-release)
 #   just deploy-test                 publie le build dev dans test/<nom>/ (compte ccbdos-test)
 #   CCBD_UPDATE_SERVER=vps just build cloudimg,dev   build de dev mis à jour depuis le VPS (défaut : local)
@@ -38,8 +32,7 @@
 #   Options :
 #     dev         initrd de débogage : console d'urgence en bash, sans sulogin (jamais en production)
 #     test        compte de test pour 'just test' (jamais livré, avec desktop, sans dev)
-#     usb         image de la clé d'installation (.usb.raw.zst), avec desktop ou baremetal
-#   Exemples : cloudimg | cloudimg,dev | baremetal | baremetal,usb | desktop | desktop,dev,usb | desktop,test
+#   Exemples : cloudimg | cloudimg,dev | baremetal | baremetal,dev | desktop | desktop,dev | desktop,test
 #
 # Réglages propres à chacun : variables d'environnement, ou fichier .env local (ignoré par git)
 #   CCBD_PROFILE=cloudimg             profils par défaut de 'just build'
@@ -60,8 +53,6 @@ vm_dir   := home_dir() / ".vm"
 vm_ram   := "4096"
 vm_cpus  := "4"
 vm_disk  := "16G"
-# Clé USB émulée de just vm-usb
-vm_usb   := "8G"
 
 # Réponses à systemd-firstboot en mode no-firstboot (credentials systemd passés à la VM)
 # Permet de passer la partie setup du firstboot
@@ -244,12 +235,10 @@ build-srv profiles: sync
         || { echo "Clé GPG absente sur {{remote}}:{{rdir}} (mkosi.gnupg/) : lancer 'just gpgkey srv'" >&2; exit 1; }
     [[ ",{{profiles}}," != *,dev,* ]] || ssh {{remote}} 'test -f {{rdir}}/{{tls}}/ca/ccbdos-dev-ca.crt' \
         || { echo "Profil dev : CA de dev absente sur {{remote}}:{{rdir}} : lancer 'just tls srv'" >&2; exit 1; }
-    [[ ",{{profiles}}," != *,usb,* || ",{{profiles}}," == *,desktop,* || ",{{profiles}}," == *,baremetal,* ]] \
-        || { echo "Profil usb : avec desktop ou baremetal uniquement" >&2; exit 1; }
     mkdir -p logs
     ssh {{remote}} 'cd {{rdir}} && rm -rf {{out}} && mkdir {{out}} && GNUPGHOME="$PWD/mkosi.gnupg" UPDATE_URL="{{update_url}}" UPDATE_KEYS=. mkosi --profile={{profiles}} -B -ff build' 2>&1 | tee "logs/{{stamp}}_build-srv.log"
 
-# Télécharge le dernier build serveur : image, partitions et UKI (compressées par mkosi), SHA256SUMS et sa signature
+# Télécharge le dernier build serveur : image, partitions et UKI (déjà compressées par mkosi), SHA256SUMS et sa signature
 [group('build')]
 fetch:
     #!/usr/bin/env bash
@@ -260,41 +249,12 @@ fetch:
     # Marqueurs du build précédent : remplacés par ceux du serveur (lus par just deploy / deploy-test)
     rm -f {{out}}/update-url {{out}}/dev-build
     # Image disque (<image>_<v>_<arch>.*), extensions (<nom>/<nom>_<v>.raw.zst) et marqueurs, sans l'arbre core/
-    # Images brutes exclues : just burn et just vm-usb décompressent l'image de la clé (.usb.raw.zst)
-    rsync -a --info=progress2 --prune-empty-dirs --exclude='/core/' --exclude="/*_${v}_*.raw" \
+    rsync -a --info=progress2 --prune-empty-dirs --exclude='/core/' \
         --include="*_${v}[._]*" --include='SHA256SUMS*' --include='/update-url' --include='/dev-build' \
         --include='*/' --exclude='*' \
         "{{remote}}:{{rdir}}/{{out}}/" {{out}}/
     echo "$v" > mkosi.version
     ls -lsh {{out}}/
-
-# device : le disque entier (/dev/sdX), jamais une partition. Tout son contenu est effacé
-# Écrit l'image de la clé du dernier build usb sur une clé USB (GPT ajustée à la taille de la clé)
-[group('build')]
-burn device: docker-image usb-raw
-    #!/usr/bin/env bash
-    set -euo pipefail
-    [[ -b "{{device}}" ]] || { echo "{{device}} n'est pas un périphérique bloc" >&2; exit 1; }
-    # Refuse un disque monté : une erreur de chemin ne doit pas effacer le poste
-    [[ -z "$(lsblk -no MOUNTPOINTS "{{device}}" | tr -d '[:space:]')" ]] \
-        || { echo "{{device}} (ou une de ses partitions) est monté : abandon" >&2; exit 1; }
-    img="{{out}}/CCBDos_$(cat mkosi.version 2>/dev/null || true)_x86-64.usb.raw"
-    echo "Image : $img"
-    echo "Clé   : {{device}} ($(lsblk -dno SIZE,MODEL "{{device}}"))"
-    read -rp "Tout le contenu de {{device}} sera effacé. Continuer ? [o/N] " ok
-    [[ "$ok" == o ]] || exit 1
-    {{docker}} -v /dev:/dev {{image}} box -- systemd-repart --no-pager --pretty=no --offline=yes --empty=force --dry-run=no --definitions=/ --copy-from="$img" "{{device}}"
-
-# Image de la clé décompressée : systemd-repart --copy-from ne lit pas le zstd
-# burn et vm-usb lancent la commande de mkosi burn dans mkosi box : mkosi burn lit l'historique du dernier
-# build local (.mkosi-private/history), pas celui récupéré par just fetch, et chercherait une autre image
-[private]
-usb-raw:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    img="{{out}}/CCBDos_$(cat mkosi.version 2>/dev/null || true)_x86-64.usb.raw"
-    [[ -f "$img.zst" ]] || { echo "Aucune image de clé ($img.zst) : lancer 'just build desktop,usb' ou 'just fetch'" >&2; exit 1; }
-    [[ -f "$img" ]] || zstd -d -q "$img.zst" -o "$img"
 
 # Génère docs/getting-started/image-contents.md (paquets de l'image et des bundles) depuis le dernier build du profil cible (refuse un build dev ou test)
 [group('build')]
@@ -332,8 +292,6 @@ build-docker profiles keys="." url=update_url: docker-image
         || { echo "Clé GPG absente ({{keys}}/mkosi.gnupg/) : lancer 'just gpgkey'" >&2; exit 1; }
     [[ ",{{profiles}}," != *,dev,* ]] || test -f {{tls}}/ca/ccbdos-dev-ca.crt \
         || { echo "Profil dev : CA de dev absente ({{tls}}/ca/) : lancer 'just tls'" >&2; exit 1; }
-    [[ ",{{profiles}}," != *,usb,* || ",{{profiles}}," == *,desktop,* || ",{{profiles}}," == *,baremetal,* ]] \
-        || { echo "Profil usb : avec desktop ou baremetal uniquement" >&2; exit 1; }
     mkdir -p logs
     docker run --rm -v "$PWD":/work --entrypoint rm {{image}} -rf {{out}}
     mkdir {{out}}
@@ -376,16 +334,13 @@ release-keys:
 
 # Build de publication d'une cible : clés release/, serveur du projet ; jamais de profil dev ni test
 [group('release')]
-release target usb="":
+release target:
     #!/usr/bin/env bash
     set -euo pipefail
     [[ " {{targets}} " == *" {{target}} "* ]] \
         || { echo "Cible '{{target}}' : une seule cible parmi {{targets}}, sans option" >&2; exit 1; }
-    [[ -z "{{usb}}" || "{{usb}}" == usb ]] || { echo "Deuxième argument : usb ou rien" >&2; exit 1; }
     test -f {{rel}}/mkosi.gnupg/import-pubring.pgp || { echo "Pas de clés de publication : lancer 'just release-keys'" >&2; exit 1; }
-    profiles={{target}}
-    [[ -z "{{usb}}" ]] || profiles+=,usb
-    just build-docker "$profiles" {{rel}} "{{release_url}}{{target}}/"
+    just build-docker {{target}} {{rel}} "{{release_url}}{{target}}/"
 
 # Publie le dernier build release d'une cible (compte ccbdos-release)
 [group('release')]
@@ -524,23 +479,23 @@ vm-create mode="firstboot":
 
 # Ouvre l'écran de la VM dans une fenêtre virt-viewer (détachée du terminal)
 [group('vm')]
-vm-gui name=vm_name:
+vm-gui:
     #!/usr/bin/env bash
     set -euo pipefail
-    virsh {{virsh_c}} dominfo {{name}} &>/dev/null || { echo "Pas de VM {{name}} : lancer 'just vm-create'" >&2; exit 1; }
+    virsh {{virsh_c}} dominfo {{vm_name}} &>/dev/null || { echo "Pas de VM {{vm_name}} : lancer 'just vm-create'" >&2; exit 1; }
     if command -v virt-viewer &>/dev/null; then viewer=(virt-viewer)
     else viewer=(nix shell nixpkgs#virt-viewer --command virt-viewer); fi
-    setsid -f "${viewer[@]}" {{virsh_c}} --wait {{name}} &>/dev/null
+    setsid -f "${viewer[@]}" {{virsh_c}} --wait {{vm_name}} &>/dev/null
 
 # Ouvre la console série de la VM, en la démarrant si elle est arrêtée (Ctrl-] pour sortir)
 [group('vm')]
-vm-console name=vm_name:
+vm-console:
     #!/usr/bin/env bash
     set -euo pipefail
-    virsh {{virsh_c}} dominfo {{name}} &>/dev/null || { echo "Pas de VM {{name}} : lancer 'just vm-create'" >&2; exit 1; }
+    virsh {{virsh_c}} dominfo {{vm_name}} &>/dev/null || { echo "Pas de VM {{vm_name}} : lancer 'just vm-create'" >&2; exit 1; }
     # LC_ALL=C : sinon domstate est traduit ("en cours d'exécution") et la comparaison échoue
-    [[ $(LC_ALL=C virsh {{virsh_c}} domstate {{name}}) == running ]] || virsh {{virsh_c}} start {{name}}
-    exec virsh {{virsh_c}} console {{name}}
+    [[ $(LC_ALL=C virsh {{virsh_c}} domstate {{vm_name}}) == running ]] || virsh {{virsh_c}} start {{vm_name}}
+    exec virsh {{virsh_c}} console {{vm_name}}
 
 # Se connecte en SSH (root) à la VM, via son adresse sur le réseau libvirt "default"
 [group('vm')]
@@ -551,54 +506,18 @@ vm-ssh:
     [[ -n "$ip" ]] || { echo "Pas d'adresse IP pour {{vm_name}} : VM démarrée ? (just vm-create)" >&2; exit 1; }
     exec ssh {{ssh_opt}} root@"$ip"
 
-# VM os-ccbdos-usb, distincte de celle de vm-create ; disque interne vierge (/dev/vda) pour systemd-sysinstall
-# VM démarrée sur une clé USB émulée (image de la clé du dernier build usb écrite sur un fichier)
+# Arrête et supprime la VM (définition, variables EFI, état du TPM émulé et disque dans ~/.vm)
 [group('vm')]
-vm-usb: docker-image usb-raw
+vm-destroy:
     #!/usr/bin/env bash
     set -euo pipefail
-    name={{vm_name}}-usb
-    just vm-destroy "$name"
-    mkdir -p {{vm_dir}}
-    # Clé et disque interne : fichiers creux. systemd-repart écrit dans un fichier comme dans un disque
-    truncate -s {{vm_usb}} {{vm_dir}}/$name.raw
-    truncate -s {{vm_disk}} {{vm_dir}}/$name-disk.raw
-    img="{{out}}/CCBDos_$(cat mkosi.version 2>/dev/null || true)_x86-64.usb.raw"
-    {{docker}} -v {{vm_dir}}:/vm {{image}} box -- systemd-repart --no-pager --pretty=no --offline=yes --empty=force --dry-run=no --definitions=/ --copy-from="$img" /vm/$name.raw
-    virt-install {{virsh_c}} \
-        --import \
-        --name "$name" \
-        --vcpus {{vm_cpus}} \
-        --ram {{vm_ram}} \
-        --machine q35 \
-        --boot uefi,firmware.feature0.name=secure-boot,firmware.feature0.enabled=yes,firmware.feature1.name=enrolled-keys,firmware.feature1.enabled=no \
-        --tpm backend.type=emulator,backend.version=2.0,model=tpm-crb \
-        --disk "path={{vm_dir}}/$name.raw,format=raw,bus=usb,removable=on,boot.order=1" \
-        --disk "path={{vm_dir}}/$name-disk.raw,format=raw,bus=virtio,boot.order=2" \
-        --os-variant debian13 \
-        --network network=default \
-        --graphics spice \
-        --video virtio \
-        --channel spicevmc \
-        --console pty,target_type=serial \
-        --noautoconsole
-    echo "VM $name démarrée : menu systemd-boot, entrée Live System ou Install CCBDos"
-    echo "Console série : virsh {{virsh_c}} console $name"
-    just vm-gui "$name"
-
-# name : os-ccbdos par défaut, os-ccbdos-usb pour la VM de vm-usb (clé et disque interne)
-# Arrête et supprime la VM (définition, variables EFI, état du TPM émulé et disques dans ~/.vm)
-[group('vm')]
-vm-destroy name=vm_name:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    if virsh {{virsh_c}} dominfo {{name}} &>/dev/null; then
-        virsh {{virsh_c}} destroy {{name}} &>/dev/null || true
+    if virsh {{virsh_c}} dominfo {{vm_name}} &>/dev/null; then
+        virsh {{virsh_c}} destroy {{vm_name}} &>/dev/null || true
         # --nvram : clés secure boot enrôlées effacées, le firmware repart en mode setup
         # --tpm   : état swtpm effacé, le TPM repart vierge
-        virsh {{virsh_c}} undefine {{name}} --nvram --tpm
+        virsh {{virsh_c}} undefine {{vm_name}} --nvram --tpm
     fi
-    rm -f {{vm_dir}}/{{name}}.raw {{vm_dir}}/{{name}}-disk.raw
+    rm -f {{vm_dir}}/{{vm_name}}.raw
 
 # --- Tests -----------------------------------------------------------------
 
