@@ -12,8 +12,8 @@ pub trait CryptEnroll {
         &mut self,
         node: &str,
         mechanism: &EnrollMechanism,
-        #[zlink(rename = "recoveryKey")] recovery_key: Option<&str>,
         #[zlink(rename = "unlockPassword")] unlock_password: Option<&str>,
+        #[zlink(rename = "unlockTpm2Device")] unlock_tpm2_device: Option<&str>,
         password: Option<&str>,
         #[zlink(rename = "wipeSlots")] wipe_slots: Option<&[i64]>,
     ) -> zlink::Result<Result<EnrollOutput<'_>, CryptEnrollError>>;
@@ -24,11 +24,6 @@ pub trait CryptEnroll {
         &mut self,
         node: &str,
     ) -> zlink::Result<impl Stream<Item = zlink::Result<Result<ListSlotsOutput, CryptEnrollError>>>>;
-
-    /// Generate a password that can be enrolled as a recovery key.
-    async fn make_recovery_key(
-        &mut self,
-    ) -> zlink::Result<Result<MakeRecoveryKeyOutput<'_>, CryptEnrollError>>;
 }
 
 /// Output parameters for the Enroll method.

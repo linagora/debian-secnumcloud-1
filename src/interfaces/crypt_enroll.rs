@@ -43,23 +43,6 @@ impl CryptEnroll {
         Self {}
     }
 
-    pub async fn make_recovery_key(&self) -> anyhow::Result<String> {
-        // TODO: Would be nice to have a demo implementation for the crytpenroll interface
-        if crate::is_demo() {
-            return Ok(
-                "dehgheth-gntevib-lnlijjfc-neerulnn-nndflbbi-bdlhgvg-unvfldlv-lcrcfnbg".to_string(),
-            );
-        }
-
-        let mut connection = zlink::unix::connect(SOCKET_PATH).await?;
-        let result = connection
-            .make_recovery_key()
-            .await?
-            .map_err(|error| anyhow::anyhow!("MakeRecoveryKey failed: {error:?}"))?;
-
-        Ok(result.recovery_key.to_string())
-    }
-
     /// Enroll the passphrase the user chose next to the empty password SysInstall enrolled,
     /// which [`Self::enroll_recovery_key`] wipes later on.
     pub async fn enroll_passphrase(&self, node: &str, passphrase: &str) -> anyhow::Result<()> {
@@ -73,9 +56,9 @@ impl CryptEnroll {
             .enroll(
                 node,                       // node
                 &EnrollMechanism::Password, // mechanism
-                None,                       // recovery_key
                 // We enroll an empty password via SysInstall
                 Some(""),         // unlock_password
+                None,             // unlock_tpm2_device
                 Some(passphrase), // password
                 None,             // wipe_slots
             )
@@ -89,7 +72,7 @@ impl CryptEnroll {
     pub async fn enroll_recovery_key(
         &self,
         node: &str,
-        recovery_key: Option<&str>,
+        _recovery_key: Option<&str>,
     ) -> anyhow::Result<Option<String>> {
         // TODO: Would be nice to have a demo implementation for the crytpenroll interface
         if crate::is_demo() {
@@ -104,6 +87,9 @@ impl CryptEnroll {
         let passphrase_slot = *PASSPHRASE_SLOT.lock().unwrap();
         let mut stream = connection.list_slots(node).await?;
         let mut wipe_slots = Vec::with_capacity(1);
+        // GNOME OS definitions enroll an empty password, wiped here. Definitions with
+        // Encrypt=tpm2 only (CCBDos /var) have a tpm2 slot: unlock through the TPM2 instead.
+        let mut has_password_slot = false;
         while let Some(result) = stream.next().await {
             let reply = match result {
                 Ok(Ok(reply)) => reply,
@@ -118,6 +104,7 @@ impl CryptEnroll {
             };
             // TODO: Use empty slot once https://github.com/systemd/systemd/pull/42645 is merged
             if reply.r#type == Some(EnrollMechanism::Password) {
+                has_password_slot = true;
                 if let Some(slot) = reply.slot.filter(|slot| Some(*slot) != passphrase_slot) {
                     wipe_slots.push(slot)
                 }
@@ -130,11 +117,11 @@ impl CryptEnroll {
             .enroll(
                 node,                       // node
                 &EnrollMechanism::Recovery, // mechanism
-                recovery_key,               // recovery_key
-                // We enroll an empty password via SysInstall
-                Some(""),                  // unlock_password
-                None,                      // password
-                Some(wipe_slots.as_ref()), // wipe_slots
+                // We enroll an empty password via SysInstall, or the volume is TPM2 only
+                has_password_slot.then_some(""),    // unlock_password
+                (!has_password_slot).then_some(""), // unlock_tpm2_device (empty: autodetect)
+                None,                               // password
+                (!wipe_slots.is_empty()).then_some(wipe_slots.as_ref()), // wipe_slots
             )
             .await?
             .map_err(|error| anyhow::anyhow!("Enroll on {node} failed: {error:?}"))?;

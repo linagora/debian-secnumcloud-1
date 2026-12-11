@@ -88,13 +88,26 @@ mod imp {
 
     #[gtk::template_callbacks]
     impl RecoveryKeyPage {
+        /// systemd 262 has no MakeRecoveryKey: Enroll generates the key and returns it. The key
+        /// is enrolled on the installed disk as soon as the installation finished, then shown
+        /// once. It is kept in memory only.
         async fn set_recovery_key(&self) {
             let interface = self.interface.get().unwrap();
 
-            let recovery_key = match interface.make_recovery_key().await {
-                Ok(recovery_key) => recovery_key,
+            while !crate::is_demo() && crate::interfaces::installed_node().is_none() {
+                glib::timeout_future(std::time::Duration::from_millis(500)).await;
+            }
+
+            let node = crate::interfaces::installed_luks_node();
+            log::info!("Enrolling a recovery key on {node}");
+            let recovery_key = match interface.enroll_recovery_key(&node, None).await {
+                Ok(Some(recovery_key)) => recovery_key,
+                Ok(None) => {
+                    warn!("Systemd-cryptenroll didn't report a recovery key");
+                    return;
+                }
                 Err(error) => {
-                    warn!("Unable to create recovery key via systemd-cryptenroll: {error}");
+                    warn!("Unable to enroll recovery key via systemd-cryptenroll: {error}");
                     return;
                 }
             };
@@ -102,23 +115,6 @@ mod imp {
             self.recovery_key_label.set_label(&recovery_key);
             self.recovery_key.set(recovery_key).unwrap();
             self.qr_code_dialog_btn.set_sensitive(true);
-        }
-
-        async fn enroll_recovery_key(&self) {
-            let node = crate::interfaces::installed_luks_node();
-            log::info!("Enrolling the recovery key on {node}");
-            let recovery_key = self.recovery_key.get();
-            let interface = self.interface.get().unwrap();
-
-            let result =
-                interface.enroll_recovery_key(&node, recovery_key.map(|x| x.as_str())).await;
-            match result {
-                Ok(Some(_)) => {}
-                Ok(None) => warn!("Systemd-cryptenroll didn't report a recovery key"),
-                Err(error) => {
-                    warn!("Unable to enroll recovery key via systemd-cryptenroll: {error}")
-                }
-            }
         }
 
         #[template_callback]
@@ -140,8 +136,6 @@ mod imp {
 
         #[template_callback]
         async fn on_done(&self) {
-            self.enroll_recovery_key().await;
-
             self.obj().go_next();
         }
     }
