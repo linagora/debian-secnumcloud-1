@@ -13,6 +13,41 @@ sudo apt install autopkgtest qemu-system-x86 qemu-utils ovmf swtpm
 
 `/dev/kvm` must be writable by the user.
 
+### Without the Debian packages
+
+On NixOS and other distributions, `autopkgtest`, `swtpm` and the Secure Boot OVMF firmware are missing or not at their Debian paths. Run `just test` in a Debian container instead. Build the container image once:
+
+```sh
+docker build -t ccbdos-autopkgtest - <<'EOF'
+FROM debian:trixie
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+        autopkgtest qemu-system-x86 qemu-utils ovmf swtpm swtpm-tools just python3 ca-certificates zstd \
+    && rm -rf /var/lib/apt/lists/*
+EOF
+```
+
+Then, from the repository, after `just build desktop,test`:
+
+```sh
+docker run --rm -it --device /dev/kvm --group-add "$(stat -c %g /dev/kvm)" \
+    --user "$(id -u):$(id -g)" -e HOME=/tmp/home -v "$PWD":/work -w /work \
+    ccbdos-autopkgtest bash -c 'mkdir -p "$HOME" && just test'
+```
+
+The container runs with your uid and the group of `/dev/kvm`, so the logs in `logs/autopkgtest/` belong to you. The qcow2 that `just test` writes under `$HOME` is removed with the container.
+
+`just test-all` does not work in this container: it builds with Docker, which the container does not have. For the [A/B update](#ab-update) test, run the builds and `just test-keep` on the host, and only `just test` in the container:
+
+```sh
+just build desktop,test
+just test-keep
+just build desktop,test
+# then the docker run command above
+rm -rf test-previous
+```
+
+Remove `test-previous/` afterwards, as `just test-all` does: while it holds a different version, `just test` tests that version instead of the last build.
+
 ## Running the tests
 
 ```sh
