@@ -16,12 +16,7 @@ fi
 # Serveur inscrit dans l'image : just deploy et deploy-test vérifient qu'il correspond à la destination
 printf '%s\n' "$UPDATE_URL" >"$OUTPUTDIR/update-url"
 
-# Image disque brute à côté du .raw.zst, pour mkosi burn (just burn, just vm-usb) : il lit le lien
-# <image>_<v>_<arch>, et systemd-repart --copy-from ne lit pas le zstd. Le lien pointe donc vers le .raw.
-# SHA256SUMS et sa signature sont calculés par mkosi avant ce script : la mise à jour ne change pas
-# Nom de sortie lu dans la config, comme publish-sysupdate (mkosi 27 n'exporte pas $OUTPUT)
-if [[ "$(jq -r .Format "$MKOSI_CONFIG")" == disk ]]; then
-    output="$(jq -r .Output "$MKOSI_CONFIG")"
-    zstd -d -q -f "$OUTPUTDIR/$output.raw.zst" -o "$OUTPUTDIR/$output.raw"
-    ln -sfn "$output.raw" "$OUTPUTDIR/$output"
+# Image de la clé d'installation (profil usb, desktop ou baremetal) : .usb.raw.zst, hors de SHA256SUMS
+if [[ " ${PROFILES:-} " == *" usb "* && "$(jq -r .Format "$MKOSI_CONFIG")" == disk ]]; then
+    build-installer-image
 fi
