@@ -1,0 +1,52 @@
+#!/bin/bash
+# Paquet ccbdos-gnome-setup, dans le conteneur de ccbdos/Dockerfile. Lancé par just deb, qui envoie sur
+# l'entrée standard l'archive du commit (git archive) et passe COMMIT, COMMIT_DATE, SOURCE_DATE_EPOCH,
+# MAINTAINER, HOST_UID et HOST_GID. Écrit le .deb dans /out.
+set -euo pipefail
+
+src=/build/src
+pkg=/build/pkg
+
+mkdir -p "$src"
+cd "$src"
+tar -x
+
+# Version : celle de Cargo.toml, puis date et commit, croissante d'un commit à l'autre
+upstream="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
+version="$upstream+git$COMMIT_DATE.${COMMIT:0:7}"
+
+# Crates téléchargées (sommes de Cargo.lock), puis compilation hors ligne
+export CARGO_HOME=/build/cargo
+mkdir -p .cargo
+cargo vendor --locked vendor >.cargo/config.toml
+export CARGO_NET_OFFLINE=true
+# cargo lit .cargo/config.toml en remontant depuis son dossier courant : le build meson reste sous les sources
+meson setup _build --prefix=/usr --libdir=lib --buildtype=release
+meson compile -C _build
+meson install -C _build --no-rebuild --destdir "$pkg"
+
+# Dépendances : bibliothèques liées au binaire, session GDM qui héberge gnome-setup, polkit (règle de la session)
+mkdir -p debian
+printf 'Source: ccbdos-gnome-setup\n\nPackage: ccbdos-gnome-setup\nArchitecture: amd64\n' >debian/control
+shlibs="$(dpkg-shlibdeps -O -e"$pkg/usr/bin/gnome-setup" | sed -n 's/^shlibs:Depends=//p')"
+
+mkdir -p "$pkg/DEBIAN"
+cat >"$pkg/DEBIAN/control" <<EOF
+Package: ccbdos-gnome-setup
+Version: $version
+Architecture: amd64
+Maintainer: $MAINTAINER
+Installed-Size: $(du -sk --exclude=DEBIAN "$pkg" | cut -f1)
+Depends: $shlibs, gnome-initial-setup, polkitd
+Section: admin
+Priority: optional
+Homepage: https://github.com/linagora/debian-secnumcloud-1/tree/gnome-setup-ccbdos
+Description: CCBDos graphical installer (gnome-setup fork)
+ Fork of gnome-setup built from commit $COMMIT of the gnome-setup-ccbdos
+ branch. Starts only when ccbdos.installer is on the kernel command line.
+EOF
+
+deb="/out/ccbdos-gnome-setup_${version}_amd64.deb"
+dpkg-deb --root-owner-group --build "$pkg" "$deb"
+chown "$HOST_UID:$HOST_GID" "$deb"
+dpkg-deb --info "$deb"
