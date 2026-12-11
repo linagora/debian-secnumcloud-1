@@ -87,8 +87,13 @@ The installation ends with `Installation succeeded` and an EFI boot entry `Linux
 Without the drive, the machine boots the internal disk. The first boot is the one of a raw image:
 
 1. `systemd-repart` in the initrd creates root B and `/var` (LUKS2, sealed to the TPM2);
-2. the recovery key is shown once;
-3. `systemd-firstboot` asks for the hostname, locale, keymap and timezone, then the homed account is created.
+2. the recovery key of `/var` is offered on the console (`systemd-cryptenroll-firstboot`);
+3. `systemd-firstboot` takes the locale, keymap and timezone from the `firstboot.*` credentials written by the installer;
+4. GDM opens the `gnome-initial-setup` session, where gnome-setup asks for the language, the keyboard, the timezone and the account ([ADR-0020](../adr/0020-first-boot-account-gnome-setup.md)).
+
+The account is a `systemd-homed` account: its home is a LUKS2 image in `/home`, unlocked by the password. The `Security Key` switch also enrolls a FIDO2 key (`homectl create --fido2-device=auto`); touch the key when it blinks. The last page writes `/var/lib/ccbdos/firstboot-done` and closes the session, then GDM shows the login screen. The next boots go straight to the login screen.
+
+gnome-setup runs at the first boot only when the workstation was installed from a `desktop` drive, whose root holds gnome-setup. A `desktop` image without the `usb` option asks for the account on the console (`systemd-homed-firstboot`).
 
 The boot menu is hidden. Press Space during the boot to show it. It has no `Live System` or `Install CCBDos` entry.
 
@@ -101,6 +106,13 @@ systemctl --failed
 ```
 
 `/var` is on `/dev/mapper/var`, and the disk holds the ESP, root A and B with their verity and signature partitions, and `CCBDos-var`.
+
+Check the account, as root:
+
+```sh
+homectl inspect <user>          # Storage: luks; with a security key, a FIDO2 token is listed
+ls -l /var/lib/ccbdos/firstboot-done
+```
 
 ## Test in a VM
 
@@ -122,6 +134,7 @@ just vm-start os-ccbdos-usb
 
 ## Limits
 
-- gnome-setup is in the root of the drive, so the installed workstation also holds it. It does not start there: its unit requires `ccbdos.installer` on the kernel command line.
+- gnome-setup is in the root of the drive, so the installed workstation also holds it. Its unit starts only with `ccbdos.installer` on the kernel command line or while `/var/lib/ccbdos/firstboot-done` is absent.
+- The recovery key of `/var` is still offered on the console at the first boot, and at every boot until one is enrolled.
 - The graphical installer has no network page.
 - `timedatectl` shows `Time zone: n/a` on a workstation whose time zone came from a `firstboot.timezone` credential (graphical or text installer). The time zone is applied: `systemd-firstboot` writes the relative link `../../usr/share/zoneinfo/<zone>` in `/var/etc/localtime`, which `systemd-timedated` does not parse. `timedatectl set-timezone` rewrites the link and fixes the display.
