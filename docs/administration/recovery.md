@@ -11,7 +11,7 @@ several command lines, and systemd-boot shows one entry per profile. The profile
 | `Boot into Emergency Mode` | `emergency` | `systemd.unit=emergency.target` |
 The installer drive adds `Live System` and `Install CCBDos` ([Installation](../installation/index.md)). They are in
 the drive UKI only: an installed workstation does not have them, also after an update
-([ADR-0015](../adr/0015-separate-workstation-installer-uki.md)).
+([ADR-0017](../adr/0017-separate-workstation-installer-uki.md)).
 
 To show the menu in a VM, open its screen (`just vm-gui`) and press a key during the boot. On the
 machine, `bootctl list` shows the entries and `bootctl set-oneshot <id>` selects one for the next boot only.

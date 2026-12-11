@@ -145,7 +145,7 @@ The `desktop` target has no user account: GDM shows its login screen, but nobody
 - account `test` with password `test` (`mkosi.postinst.chroot`), its `/home/test` created by `tmpfiles.d`;
 - packages needed by the tests: `apt`, `python3`, `cryptsetup-bin`, `tpm2-tools`.
 
-`usb` is in `mkosi.profiles/usb/` and builds the installer drive ([ADR-0015](../adr/0015-separate-workstation-installer-uki.md)):
+`usb` is in `mkosi.profiles/usb/` and builds the installer drive ([ADR-0017](../adr/0017-separate-workstation-installer-uki.md)):
 
 - `ccbdos-sysinstall`, the drop-in of `systemd-sysinstall.service` that runs it, `systemd-repart` and `dosfstools` in the root (`mkosi.installer/extra/`);
 - `mkosi.postoutput` runs `build-installer-image`: the drive UKI (`build-installer-uki` appends the profiles of `mkosi.installer/uki-profiles/` to the workstation UKI, then `sbsign`) and `CCBDos_<version>_x86-64.usb.raw.zst`.
