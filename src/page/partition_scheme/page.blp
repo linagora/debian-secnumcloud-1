@@ -1,0 +1,21 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+using Gtk 4.0;
+using Adw 1;
+
+template $SetupPartitionSchemePage : $SetupBasePage {
+  title: _("Partition Scheme");
+
+  ready: true;
+  next => $next() swapped;
+
+  child: Adw.StatusPage {
+    title: bind template.title;
+    description: _("Choose how the disk is divided. This cannot be changed after the installation.");
+    icon-name: "drive-harddisk-symbolic";
+
+    Gtk.ListBox schemes_list {
+      selection-mode: none;
+      styles [ "boxed-list" ]
+    }
+  };
+}

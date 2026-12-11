@@ -14,7 +14,8 @@ use crate::models::keyboard::KeyboardModel;
 use crate::models::language::{Language, LanguageModel};
 use crate::page::{
     BasePage, BasePageExt, DonePage, EulaPage, InstallerPage, KeyboardPage, LanguagePage,
-    PassphrasePage, PrereleasePage, RecoveryKeyPage, WelcomePage,
+    PartitionScheme, PartitionSchemePage, PassphrasePage, PrereleasePage, RecoveryKeyPage,
+    TimezonePage, WelcomePage,
 };
 
 use crate::config::PAGES_CONFIG_DIR;
@@ -196,6 +197,48 @@ mod imp {
                         }
                     }
                     page.upcast()
+                }
+                // CCBDos: time zone of the live system, copied to the target by sysinstall (copyTimezone)
+                "timezone" => {
+                    let page = TimezonePage::new();
+                    page.set_default_timezone(
+                        config.string("page:timezone", "default").ok().map(Into::into),
+                    );
+                    page.upcast()
+                }
+                // CCBDos: choice of the repart definitions passed to sysinstall
+                "partition-scheme" => {
+                    let names = match config.string_list("page:partition-scheme", "schemes") {
+                        Ok(names) => names,
+                        Err(error) => {
+                            warn!("No partition schemes in the pages config: {error}");
+                            return None;
+                        }
+                    };
+                    let schemes = names
+                        .iter()
+                        .filter_map(|name| {
+                            let group = format!("scheme:{name}");
+                            let Ok(definitions) = config.string(&group, "definitions") else {
+                                warn!("Partition scheme `{name}` has no definitions");
+                                return None;
+                            };
+                            Some(PartitionScheme {
+                                name: name.to_string(),
+                                title: config
+                                    .locale_string(&group, "title", None)
+                                    .map(Into::into)
+                                    .unwrap_or_else(|_| name.to_string()),
+                                description: config
+                                    .locale_string(&group, "description", None)
+                                    .ok()
+                                    .map(Into::into),
+                                definitions: definitions.into(),
+                            })
+                        })
+                        .collect();
+                    PartitionSchemePage::set_schemes(schemes);
+                    PartitionSchemePage::new()?.upcast()
                 }
                 "prerelease-warning" => PrereleasePage::new()?.upcast(),
                 "eula" => EulaPage::new()?.upcast(),

@@ -5,6 +5,7 @@ mod localed;
 mod shutdown;
 mod sysinstall;
 mod systemd_manager;
+mod timedated;
 
 pub use crypt_enroll::{has_tpm2, installed_luks_node, CryptEnroll};
 pub use localed::LocaledProxy;
@@ -13,3 +14,4 @@ pub use sysinstall::{
     definitions, installed_node, luks_partition, set_credential, set_definitions,
     set_kernel_image_glob, set_post_install_unit, SysInstall,
 };
+pub use timedated::TimedatedProxy;
