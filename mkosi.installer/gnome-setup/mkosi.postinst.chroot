@@ -1,0 +1,4 @@
+#!/bin/bash
+# meson n'appelle pas glib-compile-schemas quand il installe dans un DESTDIR : schéma GSettings de gnome-setup
+set -euo pipefail
+glib-compile-schemas /usr/share/glib-2.0/schemas

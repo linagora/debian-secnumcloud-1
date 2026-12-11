@@ -1,0 +1,20 @@
+#!/bin/bash
+# Installe gnome-setup (fork CCBDos, ADR-0018) depuis le paquet publié sur le serveur du projet par
+# just deb (branche gnome-setup-ccbdos) puis just gnome-setup-publish (poste de publication).
+# Les deux lignes deb= et sha256= épinglent la version : les changer (sortie de just gnome-setup-publish) est
+# la seule façon de changer de gnome-setup. Le contenu de ce script fait partie de la clé du cache mkosi.
+set -euo pipefail
+
+# mkosi appelle les scripts prepare avec final (image), et build (overlay) s'il y a des scripts build
+[[ "$1" == final ]] || exit 0
+
+url=https://51.195.222.221/ccbdos/images/packages/gnome-setup/
+deb=ccbdos-gnome-setup_0.1.0+git20261211.bc682f0_amd64.deb
+sha256=65af50ef626f687f76f9bb1bb903de180a3e154597eeec0fd5d7910c6e797cb0
+
+# À la racine de l'image : mkosi-chroot monte un /var/tmp et un /tmp vides
+curl --fail --silent --show-error --output "$BUILDROOT/$deb" "$url$deb"
+echo "$sha256  $BUILDROOT/$deb" | sha256sum --check --quiet
+# Dépendances déjà dans l'image (desktop et 10-gnome-setup.conf) : dpkg échoue s'il en manque une
+mkosi-chroot dpkg -i "/$deb"
+rm "$BUILDROOT/$deb"
