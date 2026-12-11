@@ -1,0 +1,84 @@
+#!/bin/sh
+set -eu
+# Procédures de docs/administration/keys.md sur /var : ajout et remplacement de la clé de
+# recouvrement, réenrôlement TPM2, retrait d'un slot par son index, puis redémarrage sans saisie
+dev=/dev/disk/by-partlabel/CCBDos-var
+
+# Index des slots d'un type ($1), un par ligne
+slots() {
+    systemd-cryptenroll "$dev" | awk -v t="$1" '$2 == t {print $1}'
+}
+
+# Clé de recouvrement imprimée par systemd-cryptenroll ($1 : sa sortie)
+cle_de() {
+    echo "$1" | grep -oE '([cbdefghijklnrtuv]{8}-){7}[cbdefghijklnrtuv]{8}'
+}
+
+# Essai d'une clé ($1) sur tous les slots, sans le token TPM2 (plugin externe) qui ouvrirait le volume
+essai() {
+    printf %s "$1" | cryptsetup open --test-passphrase --disable-external-tokens --key-file=- "$dev" 2>&1
+}
+
+# PCR liés et PCR de la politique signée du token TPM2, ex. "[7] [11]"
+pcrs() {
+    cryptsetup luksDump --dump-json-metadata "$dev" | python3 -c '
+import json, sys
+t = [t for t in json.load(sys.stdin)["tokens"].values() if t["type"] == "systemd-tpm2"]
+assert len(t) == 1, t
+print(t[0]["tpm2-pcrs"], t[0].get("tpm2_pubkey_pcrs"))'
+}
+
+case "${AUTOPKGTEST_REBOOT_MARK:-}" in
+"")
+    # Ajout d'une clé de recouvrement
+    if ! sortie=$(systemd-cryptenroll --unlock-tpm2-device=auto --recovery-key "$dev" 2>&1); then
+        echo "$sortie"; echo "ajout de la clé de recouvrement impossible"; exit 1
+    fi
+    cle1=$(cle_de "$sortie")
+    anciens=$(slots recovery | tr '\n' ' ')
+    echo "slots recovery après ajout : $anciens"
+
+    # Remplacement : nouveau slot, puis effacement des anciens slots recovery
+    if ! sortie=$(systemd-cryptenroll --unlock-tpm2-device=auto --recovery-key --wipe-slot=recovery "$dev" 2>&1); then
+        echo "$sortie"; echo "remplacement de la clé de recouvrement impossible"; exit 1
+    fi
+    cle2=$(cle_de "$sortie")
+    slot=$(slots recovery)
+    echo "slot recovery après remplacement : $slot"
+    [ "$(echo "$slot" | wc -l)" -eq 1 ]
+    case " $anciens" in *" $slot "*) echo "le slot recovery n'a pas changé"; exit 1 ;; esac
+    if essai "$cle1"; then echo "ancienne clé de recouvrement acceptée"; exit 1; fi
+    essai "$cle2"
+    echo "remplacement : OK"
+
+    # La clé de recouvrement remplace la saisie pour les commandes suivantes
+    fichier=$(mktemp -p /run)
+    trap 'rm -f "$fichier"' EXIT
+    printf %s "$cle2" >"$fichier"
+
+    # Réenrôlement TPM2 comme dans keys.md. Le PCR 7 n'a pas changé : la politique est la même,
+    # systemd-cryptenroll peut garder le slot (« already enrolled, executing no operation »)
+    ls /run/systemd/tpm2-pcr-public-key.pem /run/systemd/tpm2-pcr-signature.json
+    systemd-cryptenroll --unlock-key-file="$fichier" --tpm2-device=auto --tpm2-pcrs=7 --wipe-slot=tpm2 "$dev" 2>&1
+    [ "$(slots tpm2 | wc -l)" -eq 1 ]
+    [ "$(pcrs)" = "[7] [11]" ]
+
+    # Retrait du slot TPM2 par son index : seul le slot recovery reste, puis nouvel enrôlement
+    # avec la clé de recouvrement. Le redémarrage montre que ce nouveau slot ouvre /var
+    systemd-cryptenroll --wipe-slot="$(slots tpm2)" "$dev" 2>&1
+    if [ -n "$(slots tpm2)" ]; then echo "slot tpm2 toujours présent"; exit 1; fi
+    systemd-cryptenroll --unlock-key-file="$fichier" --tpm2-device=auto --tpm2-pcrs=7 "$dev" 2>&1
+    systemd-cryptenroll "$dev"
+    p=$(pcrs)
+    echo "PCR liés, PCR signés : $p"
+    [ "$p" = "[7] [11]" ]
+    /tmp/autopkgtest-reboot apres
+    ;;
+apres)
+    [ "$(mountpoint -x /dev/mapper/var)" = "$(mountpoint -d /var)" ]
+    journal=$(journalctl -b --no-pager | grep -E 'Finished systemd-cryptsetup@var|Please enter' || true)
+    echo "$journal"
+    echo "$journal" | grep -q 'Finished systemd-cryptsetup@var'
+    if echo "$journal" | grep -q 'Please enter'; then echo "/var a demandé une clé au démarrage"; exit 1; fi
+    ;;
+esac
