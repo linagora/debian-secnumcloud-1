@@ -29,5 +29,10 @@ An ADR is never deleted: if it is replaced, its status becomes **Superseded by A
 | [0010](0010-systemd-from-debian.md) | systemd from Debian, without the systemd OBS repository | Proposed |
 | [0011](0011-tpm2-pcr-policy.md) | TPM2 policy for /var and /home: PCR 7 and signed PCR 11 | Proposed |
 | [0012](0012-update-server-release-keys.md) | Project update server and release keys | Proposed |
+| [0013](0013-var-mount-in-fstab.md) | /var and /root mounted from the root /etc/fstab | Proposed |
 | [0014](0014-bundle-writable-etc-confext.md) | Writable /etc entries of a bundle, through its confext | Proposed |
 | [0015](0015-bundle-system-users-userdb.md) | System users of a bundle as userdb records | Proposed |
+| [0016](0016-usb-installer-uki-profiles.md) | USB installer drive with live and install UKI profiles | Proposed |
+| [0017](0017-separate-workstation-installer-uki.md) | Separate workstation and installer UKIs | Proposed |
+| [0018](0018-graphical-installer-gnome-setup.md) | Graphical installer with gnome-setup, homed account passed as a credential | Proposed |
+| [0019](0019-installer-bundle-drive-only.md) | Graphical installer in a bundle present on the drive only | Proposed |
