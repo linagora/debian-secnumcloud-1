@@ -1,0 +1,196 @@
+#!/bin/bash
+# Copyright (C) 2026 Alexandre Pujol <alexandre@pujol.io>
+# SPDX-License-Identifier: LGPL-2.1-or-later
+
+# Entrées de /etc d'un bundle qui restent modifiables, comme finalize-etc pour
+# core (ADR-0014). Elles sont listées par les lignes C! /var/etc/<x> de
+# usr/lib/tmpfiles.d/01-var-etc-<bundle>.conf, dans mkosi.images/<bundle>/mkosi.extra/
+# (donné aussi à la confext <bundle>-config par ExtraTrees=). Pour chaque entrée :
+# - son contenu est copié dans /usr/share/factory/var/etc/<x>, que garde la sysext ;
+# - /etc/<x> devient un lien vers /var/etc/<x>, que garde la confext.
+# Les deux images font les deux : mkosi ne garde que /usr d'une sysext et /etc
+# d'une confext. Au boot, la ligne C! remplit /var/etc depuis la copie.
+#
+# Lancé par extension.conf (FinalizeScripts=). core est déjà retiré de l'arbre,
+# qui ne contient que ce que le bundle ajoute : core est lu dans mkosi.output/core.
+# Une entrée que core redirige ou livre est refusée, le lien de la confext la
+# masquerait. Vérifie ensuite les tmpfiles.d du bundle (finalize-tmpfiles-etc),
+# puis ne laisse dans la confext que les liens.
+#
+# Le reste du /etc du bundle est perdu. Le build échoue plutôt que de casser le
+# bundle sur la machine : utilisateur système ajouté, ou fichier ajouté à /etc
+# qui n'est ni redirigé ni listé dans mkosi.images/<bundle>/etc-drop.conf
+# (perte acceptée, avec sa raison en commentaire).
+
+set -eu -o pipefail
+
+readonly ETC="$BUILDROOT/etc"
+readonly FACTORY="$BUILDROOT/usr/share/factory/var/etc"
+# Arbre de core construit (BaseTrees=%O/core). $OUTPUTDIR est le dossier de staging de
+# l'image, pas mkosi.output : core est lu dans les sources (OutputDirectory=mkosi.output)
+readonly CORE="${SRCDIR:?}/mkosi.output/core"
+
+# Entrées des lignes C! /var/etc/<x> des fichiers donnés
+mutable_entries() {
+    sed -n 's|^C!* /var/etc/\([^ ]*\).*|\1|p' "$@"
+}
+
+redirect() {
+    local entry="$1" src="$ETC/$1"
+
+    if grep -qxF "${entry%%/*}" < <(mutable_entries "$CORE"/usr/lib/tmpfiles.d/01-var-etc*.conf); then
+        echo "finalize-extension-etc : /etc/$entry est déjà redirigée par core" >&2
+        exit 1
+    fi
+    if [[ -e "$CORE/etc/$entry" || -L "$CORE/etc/$entry" ]]; then
+        echo "finalize-extension-etc : /etc/$entry est livrée par core, le lien la masquerait" >&2
+        exit 1
+    fi
+
+    if [[ -e "$src" || -L "$src" ]]; then
+        mkdir -p "$(dirname "$FACTORY/$entry")"
+        cp --archive "$src" "$FACTORY/$entry"
+        rm -rf "${ETC:?}/$entry"
+    fi
+    mkdir -p "$(dirname "$src")"
+    ln --symbolic --force "/var/etc/$entry" "$src"
+    echo "finalize-extension-etc : /etc/$entry -> /var/etc/$entry"
+}
+
+# Un lien relatif dans une copie se résoudrait depuis /var/etc : le rendre absolu
+# par rapport à son emplacement d'origine dans /etc (comme finalize-etc)
+absolute_links() {
+    local link target rel
+
+    [[ -d "$FACTORY" ]] || return 0
+    while IFS= read -r -d '' link; do
+        target="$(readlink "$link")"
+        if [[ "$target" != /* ]]; then
+            rel="${link#"$FACTORY/"}"
+            ln --symbolic --force "$(realpath -m "/etc/$rel/../$target")" "$link"
+        fi
+    done < <(find "$FACTORY" -type l -print0)
+}
+
+# Lignes d'une liste, sans commentaires ni lignes vides
+list_lines() {
+    [[ -f "$1" ]] || return 0
+    sed -e 's/#.*//' -e 's/[[:space:]]*$//' -e '/^$/d' "$1"
+}
+
+# Vrai si le chemin $1 est l'un des suivants ou se trouve dessous
+covered() {
+    local path="$1" p
+    shift
+    for p in "$@"; do
+        [[ "$path" == "$p" || "$path" == "$p"/* ]] && return 0
+    done
+    return 1
+}
+
+# Utilisateurs et groupes ajoutés à core : écrits dans /etc/passwd et /etc/group au
+# build, perdus avec /etc. Le service ou la commande qui les attend ne marche pas.
+check_users() {
+    local db name errors=0
+
+    for db in passwd group; do
+        [[ -f "$ETC/$db" ]] || continue
+        while IFS=: read -r name _; do
+            grep -q "^$name:" "$CORE/etc/$db" && continue
+            echo "ERREUR : /etc/$db : '$name' ajouté par un paquet du bundle, perdu sur la machine" >&2
+            errors=1
+        done <"$ETC/$db"
+    done
+    if ((errors)); then
+        echo "  Utilisateurs et groupes système d'un bundle non pris en charge : retirer le paquet." >&2
+    fi
+    return "$errors"
+}
+
+# Fichiers ajoutés à /etc par les paquets du bundle (absents de core), ni redirigés
+# (01-var-etc-<bundle>.conf) ni acceptés (etc-drop.conf). Les fichiers de core que
+# les paquets modifient (ld.so.cache, alternatives de core) sont ignorés : core les garde.
+# Les entrées que core redirige aussi (hosts, que le postinst de netbase crée) : leur
+# lien n'est posé que dans l'image finale (finalize-etc), absent de mkosi.output/core.
+check_etc_files() {
+    local bundle="$1" path rel errors=0
+    shift
+    local -a kept=("$@" extension-release.d) drop=() core_redirected=()
+
+    mapfile -t drop < <(list_lines "$SRCDIR/mkosi.images/$bundle/etc-drop.conf")
+    mapfile -t core_redirected < <(mutable_entries "$CORE"/usr/lib/tmpfiles.d/01-var-etc*.conf)
+    kept+=("${core_redirected[@]}")
+    while IFS= read -r -d '' path; do
+        rel="${path#"$ETC/"}"
+        covered "$rel" "${kept[@]}" "${drop[@]}" && continue
+        [[ -e "$CORE/etc/$rel" || -L "$CORE/etc/$rel" ]] && continue
+
+        echo "ERREUR : /etc/$rel, ajouté par un paquet du bundle, serait perdu" >&2
+        case "$rel" in
+        alternatives/*)
+            echo "  Lien d'update-alternatives : la commande ${rel#alternatives/} serait cassée." >&2 ;;
+        systemd/system/*.wants/* | systemd/system/*.requires/*)
+            echo "  Unité activée par le postinst : la lier dans usr/lib/${rel} (mkosi.extra du bundle)." >&2 ;;
+        *)
+            # Rediriger l'entrée de premier niveau, ou le fichier si core livre son répertoire
+            local entry="${rel%%/*}"
+            [[ -e "$CORE/etc/$entry" ]] && entry="$rel"
+            echo "  Pour la garder modifiable : 'C! /var/etc/$entry' dans 01-var-etc-$bundle.conf." >&2 ;;
+        esac
+        echo "  Pour accepter la perte : '$rel' et sa raison dans mkosi.images/$bundle/etc-drop.conf." >&2
+        errors=1
+    done < <(find "$ETC" \( -type f -o -type l \) -print0)
+    return "$errors"
+}
+
+# Confext : ne garder que les liens des entrées et extension-release.d. Les autres
+# fichiers que les paquets mettent dans /etc passeraient par-dessus ceux du root
+# (ex. /etc/hosts, lien vers /var/etc/hosts) : ils sont retirés, comme d'une sysext.
+keep_links_only() {
+    local entry keep="$BUILDROOT/.etc-keep"
+
+    [[ "$(jq -r .Format "$MKOSI_CONFIG")" == confext ]] || return 0
+    mkdir -p "$keep"
+    mv "$ETC/extension-release.d" "$keep/"
+    for entry in "$@"; do
+        mkdir -p "$(dirname "$keep/$entry")"
+        mv "$ETC/$entry" "$keep/$entry"
+    done
+    rm -rf "${ETC:?}"
+    mv "$keep" "$ETC"
+    chmod 0755 "$ETC"
+}
+
+main() {
+    local image bundle conf entry failed=0
+    local -a entries=()
+
+    if [[ ! -f "$CORE/usr/lib/tmpfiles.d/01-var-etc.conf" ]]; then
+        echo "finalize-extension-etc : core introuvable ($CORE)" >&2
+        exit 1
+    fi
+
+    image="$(jq -r .Image "$MKOSI_CONFIG")"
+    bundle="${image%-config}"
+    conf="$BUILDROOT/usr/lib/tmpfiles.d/01-var-etc-$bundle.conf"
+
+    if [[ -f "$conf" ]]; then
+        mapfile -t entries < <(mutable_entries "$conf")
+    fi
+    for entry in "${entries[@]}"; do
+        redirect "$entry"
+    done
+    absolute_links
+
+    finalize-tmpfiles-etc "$CORE"
+
+    # Une seule fois par bundle : la sysext et la confext ont le même /etc à ce stade
+    if [[ "$(jq -r .Format "$MKOSI_CONFIG")" == sysext ]]; then
+        check_users || failed=1
+        check_etc_files "$bundle" "${entries[@]}" || failed=1
+        ((failed == 0)) || exit 1
+    fi
+    keep_links_only "${entries[@]}"
+}
+
+main "$@"

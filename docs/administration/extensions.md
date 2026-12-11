@@ -7,7 +7,7 @@ adds a configuration extension (confext) named `<bundle>-config`, merged by `sys
 
 | Bundle | Content |
 |---|---|
-| `devel` | `curl`, `gdb`, `strace` |
+| `devel` | `curl`, `gdb`, `strace`; confext `devel-config`, writable `/etc/gdb` |
 
 The dependencies of each bundle, and the ones it takes from core, are listed in
 [Image contents](../getting-started/image-contents.md).
@@ -19,8 +19,48 @@ sets `Format=sysext` (or `confext`) and lists its packages. mkosi installs them 
 only the files that `core` does not have (`Overlay=yes`). The image is protected by dm-verity, and its
 verity root hash is signed with the same key as the root partition (`mkosi.key`).
 
+A bundle and its confext install the same packages (`mkosi.images/<bundle>/packages.conf`). mkosi
+keeps `/usr` of the sysext and `/etc` of the confext.
+
 The build writes `mkosi.output/<bundle>/`: `<bundle>_<version>.raw.zst`, `SHA256SUMS` and
 `SHA256SUMS.gpg`. The bundle has the version of the disk image built with it.
+
+## Writable `/etc` entries
+
+`/etc` stays read-only with a bundle, as without one (see [Read-only /etc](../security/security-design.md#read-only-etc)
+and [ADR-0014](../adr/0014-bundle-writable-etc-confext.md)). An entry that an application of the bundle
+writes is listed by a `C! /var/etc/<entry>` line in
+`mkosi.images/<bundle>/mkosi.extra/usr/lib/tmpfiles.d/01-var-etc-<bundle>.conf`. At build time,
+`finalize-extension-etc`:
+
+- copies the entry to `/usr/share/factory/var/etc/<entry>`, in the sysext;
+- replaces `/etc/<entry>` by a link to `/var/etc/<entry>`, in the confext;
+- keeps only these links in the confext. The other files that the packages put in `/etc` are dropped, as
+  from the sysext: merged over `/etc`, they would hide files of the root (`/etc/hosts`, a link to
+  `/var/etc/hosts`);
+- refuses an entry that core already redirects or ships;
+- fails, through `finalize-tmpfiles-etc`, if a package of the bundle creates something in `/etc` without
+  a redirection.
+
+The other files that the packages add to `/etc` are lost on the workstation. The build fails rather than
+ship a bundle that breaks there:
+
+- a package adds a system user or group (`/etc/passwd`, `/etc/group`): not supported, remove the package;
+- a package adds a file to `/etc` that core does not have, and the file is neither redirected nor listed in
+  `mkosi.images/<bundle>/etc-drop.conf`. The error gives the line to add. A link of
+  `update-alternatives` (`/etc/alternatives/<x>`) leaves the command broken. A unit enabled by the
+  package scripts (`/etc/systemd/system/*.wants/`) does not start: enable it with a link under
+  `usr/lib/systemd/system/` in `mkosi.extra/` of the bundle.
+
+`etc-drop.conf` lists the accepted losses, one path relative to `/etc` per line, with the reason in a
+comment. A directory covers its contents.
+
+`systemd-confext` merges the confext over `/etc` with a read-only overlay, so the links appear in `/etc`.
+At boot, `systemd-tmpfiles` copies the default contents to `/var/etc/<entry>` if it is missing. The copy is
+owned by root: a service running as another user needs a `z /var/etc/<entry>` line that sets the owner.
+
+Before adding an entry, check whether the application can do without it: an option or an environment
+variable in a drop-in under `usr/lib/systemd/system/<unit>.d/`, or its state in `StateDirectory=`.
 
 ## Signature check
 
@@ -47,12 +87,15 @@ systemctl reboot
 
 `enable-feature` writes a drop-in under `/etc/sysupdate.d/`, which is redirected to `/var/etc/` and stays
 writable. `update` downloads `devel_<version>.raw` into `/var/lib/extensions.d/` and points the link
-`/var/lib/extensions/devel.raw` at it. The bundle is merged at the next boot by `systemd-sysext.service`.
+`/var/lib/extensions/devel.raw` at it, and does the same for `devel-config` in `/var/lib/confexts/`. The
+bundle is merged at the next boot by `systemd-sysext.service` and `systemd-confext.service`.
 `systemd-sysupdate-notify-sysext.socket` is masked, so a download never changes `/usr` under running
 programs.
 
 ```sh
 systemd-sysext status
+systemd-confext status
+readlink /etc/gdb    # /var/etc/gdb
 strace -V
 dpkg -l strace       # the dpkg status includes the packages of the merged bundles
 ```
@@ -64,7 +107,15 @@ Once a bundle is enabled, every update downloads the new root and the bundle tog
 ```sh
 /usr/lib/systemd/systemd-sysupdate disable-feature devel
 rm /var/lib/extensions/devel.raw /var/lib/extensions.d/devel_*.raw
+rm /var/lib/confexts/devel-config.raw /var/lib/confexts.d/devel-config_*.raw
 systemctl reboot
+```
+
+The files of the bundle in `/var/etc` are kept, as `apt remove` keeps configuration files: they are no
+longer linked from `/etc`, and are found again if the bundle is enabled again. To remove them:
+
+```sh
+rm -r /var/etc/gdb
 ```
 
 ## Limits
@@ -78,6 +129,8 @@ systemctl reboot
 
 1. Create `mkosi.images/<bundle>/mkosi.conf` with `Include=%D/extension.conf`, `Format=sysext` and the
    packages.
-2. A sysext ships `/usr` only. A package that needs a system user or a file in `/etc` to work also needs
-   a confext `<bundle>-config`.
+2. A sysext ships `/usr` only. If a package needs a file in `/etc`, list it in
+   `01-var-etc-<bundle>.conf` and add `mkosi.images/<bundle>-config/mkosi.conf` with `Format=confext`
+   (copy `devel-config`); move the packages to `packages.conf`, included by both. A package that needs a
+   system user is not supported.
 3. Build and publish. The transfers of the new bundle are generated: nothing else to declare.

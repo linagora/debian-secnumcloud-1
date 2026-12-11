@@ -15,10 +15,16 @@
 #      line in tmpfiles.d/01-var-etc.conf.
 #
 # This script MUST run after finalize-etc (see the top-level mkosi.finalize).
+#
+# Bundle: run by finalize-extension-etc with the core tree as $1. The tree
+# holds only what the bundle adds, so its own rules are checked; the entries
+# that core redirects (its C! lines) or ships also count. The fix is then a
+# 'C! /var/etc/<entry>' line in the bundle's 01-var-etc-<bundle>.conf.
 
 set -eu -o pipefail
 
 readonly ETC_RO="$BUILDROOT/etc"
+readonly BASE="${1:-}"
 
 # Rule types that create content (directories, files, symlinks).
 # C = copy from factory (no-op if target exists, safe on immutable /etc)
@@ -37,6 +43,12 @@ for entry in "$ETC_RO"/*; do
         redirected["$name"]=1
     fi
 done
+
+if [[ -n "$BASE" ]]; then
+    while IFS= read -r name; do
+        redirected["$name"]=1
+    done < <(sed -n 's|^C!* /var/etc/\([^ ]*\).*|\1|p' "$BASE"/usr/lib/tmpfiles.d/01-var-etc*.conf)
+fi
 
 echo "tmpfiles-etc: redirected top-level entries: ${!redirected[*]}"
 
@@ -89,11 +101,15 @@ while IFS= read -r line; do
     if [[ -e "$ETC_RO/$relpath" ]] || [[ -L "$ETC_RO/$relpath" ]]; then
         continue
     fi
+    if [[ -n "$BASE" ]] && { [[ -e "$BASE/etc/$relpath" ]] || [[ -L "$BASE/etc/$relpath" ]]; }; then
+        continue
+    fi
 
     # This path creates mutable content under /etc/$toplevel but
     # finalize-etc does not redirect /etc/$toplevel -> /var/etc/$toplevel.
     echo "ERROR: $confname: $type $path" >&2
-    echo "  Add 'C! /var/etc/$toplevel' to tmpfiles.d/01-var-etc.conf." >&2
+    echo "  Add 'C! /var/etc/$toplevel' to tmpfiles.d/01-var-etc.conf (core)" >&2
+    echo "  or to tmpfiles.d/01-var-etc-<bundle>.conf (bundle)." >&2
     exit 1
 done < <(systemd-tmpfiles --root="$BUILDROOT" --cat-config)
 

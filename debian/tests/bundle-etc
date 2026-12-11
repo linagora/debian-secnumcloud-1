@@ -1,0 +1,35 @@
+#!/bin/sh
+set -eu
+# Une entrée de /etc redirigée par un bundle (devel, 01-var-etc-devel.conf) est
+# modifiable, /etc reste en lecture seule
+. "$(dirname "$0")/lib.sh"
+
+cleanup() {
+    rm -f /var/lib/extensions/devel.raw /var/lib/confexts/devel-config.raw
+    systemd-sysext refresh
+    systemd-confext refresh
+    rm -rf /var/etc/gdb
+}
+trap cleanup EXIT
+
+if [ -e /etc/gdb ]; then echo "/etc/gdb déjà présent sans le bundle"; exit 1; fi
+
+share current
+v="$(image_version)"
+mkdir -p /var/lib/extensions /var/lib/confexts
+zstd -d -q "/run/ccbd/current/devel/devel_$v.raw.zst" -o /var/lib/extensions/devel.raw
+zstd -d -q "/run/ccbd/current/devel-config/devel-config_$v.raw.zst" -o /var/lib/confexts/devel-config.raw
+systemd-sysext refresh
+systemd-confext refresh
+systemd-confext status
+# Au boot, systemd-tmpfiles-setup lit les lignes C! du bundle ; ici, après le refresh
+# (--boot : une ligne marquée ! n'est appliquée qu'au boot)
+systemd-tmpfiles --create --boot /usr/lib/tmpfiles.d/01-var-etc-devel.conf
+
+[ "$(readlink /etc/gdb)" = /var/etc/gdb ]
+# La confext ne masque pas les redirections du root
+[ "$(readlink /etc/hosts)" = /var/etc/hosts ]
+[ -f /var/etc/gdb/gdbinit ]
+touch /etc/gdb/test-bundle-etc
+[ -e /var/etc/gdb/test-bundle-etc ]
+if touch /etc/test-bundle-etc 2>/dev/null; then echo "/etc est modifiable"; exit 1; fi

@@ -782,7 +782,7 @@ the ones already in core are struck out.
 
 ### `devel`
 
-Set in `mkosi.images/devel/mkosi.conf`: `curl`, `gdb`, `strace`.
+Set in `mkosi.images/devel/packages.conf`: `curl`, `gdb`, `strace`.
 The bundle adds 24 packages (56.1 MiB).
 34 of their dependencies are already in core (struck out): the bundle does not carry them, and their own dependencies are not listed.
 

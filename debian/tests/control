@@ -3,7 +3,7 @@ Tests: boot, verity-root, readonly-etc, var-partition, dpkg-db, secure-boot, tpm
 Depends:
 Restrictions: needs-root, isolation-machine
 
-Tests: repart-schemes, sysext-signed, sysext-unsigned
+Tests: repart-schemes, sysext-signed, sysext-unsigned, bundle-etc
 Depends:
 Restrictions: needs-root, isolation-machine, allow-stderr
 
