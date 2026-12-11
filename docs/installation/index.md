@@ -26,16 +26,36 @@ The drive is never modified when it boots, so it can install several workstation
 
 ## Boot menu
 
-The drive shows the systemd-boot menu for 10 s. Besides the usual entries ([Recovery](../administration/recovery.md)), it has two entries, each one a UKI profile of the drive UKI only:
+The drive shows the systemd-boot menu for 10 s. Besides the usual entries ([Recovery](../administration/recovery.md)), it has the installer entries, each one a UKI profile of the drive UKI only:
 
 | Entry | Profile | Result |
 |---|---|---|
 | `Install CCBDos` | `install` | Starts `systemd-sysinstall` on the console |
+| `Install CCBDos (graphical)` | `install-gui` | Starts GDM and the gnome-setup installer (`desktop` only) |
 | `Live System` | `live` | Root shell without password on the console, `ccbdos-sysinstall` run by hand |
 
-Both entries ignore `/etc/fstab` and the crypttab of the initrd, keep `/var` in memory and mask `systemd-repart`: nothing is written to the drive.
+These entries ignore `/etc/fstab` and the crypttab of the initrd, keep `/var` in memory and mask `systemd-repart`: nothing is written to the drive.
 
 ## Install
+
+### Graphical installer
+
+On a `desktop` drive, choose `Install CCBDos (graphical)`. GDM opens the `gnome-initial-setup` session, where gnome-setup asks for the language, the keyboard and the target disk, then confirms before erasing it. It calls `systemd-sysinstall` through its Varlink API with the `standard` scheme and the workstation UKI of the drive ESP ([ADR-0018](../adr/0018-graphical-installer-gnome-setup.md)). The recovery key and the homed account come at the first boot.
+
+gnome-setup is a fork kept in the `gnome-setup-ccbdos` branch of this repository. It is shipped as the Debian package `ccbdos-gnome-setup`, published on the project server. The image build does not compile it: `mkosi.installer/gnome-setup/mkosi.prepare` downloads the package pinned by its `deb=` and `sha256=` lines, checks the checksum and installs it with `dpkg`. Each branch carries its own pin, so it always builds the same gnome-setup.
+
+### Publish a new gnome-setup
+
+On the publishing workstation, which holds the `ccbdos-release` SSH key. The package is built in a clone of the fork branch, the publication runs in this repository:
+
+```sh
+just deb                                                    # in the gnome-setup-ccbdos branch
+just gnome-setup-publish <fork>/ccbdos/out/ccbdos-gnome-setup_<version>_amd64.deb
+```
+
+`just deb` builds the package of the current commit of the fork in a Debian forky container (`ccbdos/Dockerfile`, `ccbdos/build-deb` of the fork): it takes the committed tree (`git archive HEAD`), runs `cargo vendor --locked`, compiles offline and computes the dependencies with `dpkg-shlibdeps`. The version is the one of `Cargo.toml`, then the date and the commit of the fork, for example `0.1.0+git20261211.bc682f0`. `just gnome-setup-publish` sends it to `images/packages/gnome-setup/`, checks that the served file is the local one, and prints the two lines to put in `mkosi.prepare`. A published package is never replaced: older branches must still find theirs. Then change the pin in a PR.
+
+### Text installer
 
 Choose `Install CCBDos`. `systemd-sysinstall` asks for the target disk, whether to erase it, then installs the `standard` scheme and reboots. Remove the drive before the reboot.
 
@@ -87,15 +107,16 @@ just build desktop,usb
 just vm-usb
 ```
 
-Install on `/dev/vda`. Before the reboot, remove the drive from the running VM:
+Install on `/dev/vda`. Before the reboot, remove the drive from the VM, then start it on the internal disk:
 
 ```sh
-virt-xml --connect=qemu:///system os-ccbdos-usb --remove-device --disk path=$HOME/.vm/os-ccbdos-usb.raw --update
-virsh --connect=qemu:///system domblklist os-ccbdos-usb
+just vm-usb-eject
+just vm-start os-ccbdos-usb
 ```
 
-Only `vda` is left. Then reboot from the installer, and follow the first boot with `just vm-gui os-ccbdos-usb`. `just vm-destroy os-ccbdos-usb` deletes the VM and its two disks.
+`just vm-usb-eject` removes the drive from a running VM (hot unplug) or from a stopped one, then lists the disks left: only `vda`. The drive file stays in `~/.vm`. `just vm-start` starts the VM if it is stopped and opens its screen. `just vm-destroy os-ccbdos-usb` deletes the VM and its two disks.
 
 ## Limits
 
-- No graphical installer yet: a GNOME interface can use the `io.systemd.SysInstall` Varlink API of `systemd-sysinstall`.
+- gnome-setup is in the root of the drive, so the installed workstation also holds it. It does not start there: its unit requires `ccbdos.installer` on the kernel command line.
+- The graphical installer has no timezone page, no partition scheme choice and no network page.
