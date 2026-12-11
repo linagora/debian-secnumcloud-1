@@ -16,3 +16,4 @@ The R&D journal records the experiments carried out on the project, **including 
 | 2026-12-10 | [Installer on CD and on a USB drive](2026-12-10-usb-installer.md) | Partially works |
 | 2026-12-10 | [Separate workstation and installer UKIs](2026-12-10-station-uki.md) | Works |
 | 2026-12-11 | [Graphical installer with gnome-setup](2026-12-11-graphical-installer.md) | Partially works |
+| 2026-12-11 | [Secure Boot db change and TPM2 unlock of /var](2026-12-11-secure-boot-db-pcr7.md) | Works |

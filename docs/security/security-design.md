@@ -8,6 +8,7 @@ The priority is the chain of trust from power-on to the session, and the theft o
 |---|---|---|
 | 1 | 2026-12-07 | [`63ee99f`](https://github.com/linagora/debian-secnumcloud-1/commit/63ee99f1e358e3dd9621998e969df013304ccb81) (merge of #30) |
 | 1.1 | 2026-12-07 | [`5dc72d0`](https://github.com/linagora/debian-secnumcloud-1/commit/5dc72d05599526130fe8e5169582e281aa295312) (merge of #36) |
+| 1.2 | 2026-12-11 | [`e3cfff2`](https://github.com/linagora/debian-secnumcloud-1/commit/e3cfff2f26c94683952a243a94a57f79d923ed7e) (merge of #93) |
 
 ## Ecosystem
 
@@ -66,9 +67,9 @@ The boundary is the signature: what the firmware, `systemd-boot` and systemd acc
 |---|---|---|---|
 | 1 | Secure Boot, signed `systemd-boot` and UKI | Physical attacker booting modified code | Done in VM (PRI-01); key enrollment on hardware not covered |
 | 2, 3 | Signed dm-verity root, read-only `/etc` | Physical attacker modifying the disk, local attacker persisting in the system | Done |
-| 4 | `/var` partition, created at first boot | Separates state from the image | Partial: `/var` is not encrypted yet (KEY-01), and nothing prevents running code from it (SEC-03) |
+| 4 | `/var` partition, created at first boot | Separates state from the image | Partial: nothing prevents running code from it (SEC-03) |
 | 5 | Per-machine identity | Two workstations never share keys or identifiers | Done |
-| 6 | LUKS2 with TPM2 and recovery key, see [Data at rest](#data-at-rest) | Thief reading the disk | Decided ([ADR-0008](../adr/0008-encryption-scope.md)), not implemented (KEY-01) |
+| 6 | LUKS2 with TPM2 and recovery key, see [Data at rest](#data-at-rest) | Thief reading the disk | Done in VM (KEY-01, [ADR-0008](../adr/0008-encryption-scope.md), [ADR-0009](../adr/0009-tpm2-pcr-policy.md)) |
 | 7 | systemd-homed, FIDO2 | Thief reading the home directory; stolen password | Planned (AUT-01, FID-02) |
 | 8 | Signed extensions, IPE | Local attacker running or installing code | Planned (EXT-01, SEC-03) |
 
@@ -76,10 +77,44 @@ The boundary is the signature: what the firmware, `systemd-boot` and systemd acc
 - `/root` is a bind mount of `/var/roothome`. `/home` is a bind mount of `/var/home`, or a dedicated partition with the separate home scheme (see [Partition schemes](../installation/partition-schemes.md)).
 - The system journal is persistent and limited to 1 GB.
 - The partition is declared with `FactoryReset=yes`. A factory reset erases it and recreates it empty at the next boot, which brings the machine back to the state of the image.
-- 
+
 ### Boot chain
 
-TODO
+Each stage checks the signature of the next one, and the TPM2 records what was started. A PCR (Platform Configuration Register) is a TPM2 register: each stage extends it with the hash of what it measures, so its final value depends on the whole sequence.
+
+```mermaid
+flowchart TD
+    FW["UEFI firmware<br/>Secure Boot keys: PK, KEK, db, dbx"]
+    SB["systemd-boot<br/>signed with mkosi.key"]
+    UKI["UKI: kernel, initrd, command line<br/>signed with mkosi.key"]
+    INITRD["initrd"]
+    ROOT["root partition<br/>dm-verity, signed root hash"]
+    VAR["/var: LUKS2 volume"]
+    TPM["TPM2<br/>PCR 7: Secure Boot state and keys<br/>PCR 11: UKI and boot phases"]
+    REC["recovery key<br/>typed on the console"]
+
+    FW -- "checks signature" --> SB
+    SB -- "checks signature" --> UKI
+    UKI --> INITRD
+    INITRD -- "checks root hash signature" --> ROOT
+    INITRD -- "crypttab: tpm2-device=auto" --> TPM
+    FW -. "measures" .-> TPM
+    UKI -. "systemd-stub measures" .-> TPM
+    TPM -- "PCR 7 unchanged and PCR 11 signed" --> VAR
+    TPM -- "policy not met" --> REC
+    REC --> VAR
+```
+
+| Stage | Checked by | Measured in |
+|---|---|---|
+| `systemd-boot` | Firmware, against the `db` keys (Secure Boot) | PCR 7 records the Secure Boot state and keys |
+| UKI | Firmware, through `systemd-boot` | PCR 11, by `systemd-stub` |
+| Root partition | Kernel, against the signed dm-verity root hash (`systemd.image_policy`: `root=signed`) | Not measured |
+| `/var` key | TPM2 policy: PCR 7 equal to its value at enrollment, PCR 11 signed by `mkosi.key` | |
+
+- In a `dev` build, `systemd-boot` enrolls the project keys in the firmware at first boot if the firmware is in setup mode (`SecureBootAutoEnroll=yes`). Enrollment on hardware is not covered.
+- At build time, `systemd-measure` computes the expected PCR 11 value of the UKI and mkosi signs it with `mkosi.key` (`SignExpectedPcr=yes`). `systemd-stub` places the public key in the initrd. The TPM2 accepts any PCR 11 value that carries a valid signature, so an A/B update keeps unlocking `/var`.
+- The `emergency` and `factory-reset` entries have no PCR 11 signature: they always ask for the recovery key ([Recovery](../administration/recovery.md#tpm)).
 
 ### Disk layout
 
@@ -148,8 +183,8 @@ Content of both profiles: [Build](../getting-started/build.md#options).
 
 ## Known gaps
 
-- **No disk encryption.** `/var`, with `/home`, the SSH host key and the writable `/etc` entries, can be read or changed offline. The scope is decided ([Data at rest](#data-at-rest)), the implementation is KEY-01.
-- **TPM 2.0 not used yet.** It is present and usable (`systemd-analyze has-tpm2`), but nothing is sealed to it.
+- **Firmware and Secure Boot key changes.** A firmware update, or the enrollment of other Secure Boot keys, can change PCR 7. The recovery key is then needed once, followed by a new TPM2 enrollment ([Key management](../administration/keys.md#enroll-the-tpm2-again)).
+- **`/var` unlocked without user input.** A thief who boots the workstation reaches GDM with `/var` open. Only the `systemd-homed` homes stay closed.
 - **Development keys only.** Each developer generates their own key (`just genkey`); there is no production key nor key management process (see [Key management](../administration/keys.md)).
 - **No IPE policy.** Any code reachable from `/var` or `/tmp` can run. Covered by SEC-03.
 - **A/B updates not tested end to end.** `systemd-sysupdate` downloads the root partitions and the UKI, and checks them against a signed `SHA256SUMS`, but a full update has not been tested yet.
