@@ -7,8 +7,8 @@
 ## Goal
 
 Install a workstation from the USB drive with a GNOME graphical installer
-([ADR-0016](../adr/0016-graphical-installer-gnome-setup.md)), the installer files being on the drive only
-([ADR-0017](../adr/0017-installer-bundle-drive-only.md)).
+([ADR-0018](../adr/0018-graphical-installer-gnome-setup.md)), the installer files being on the drive only
+([ADR-0019](../adr/0019-installer-bundle-drive-only.md)).
 
 ## Experiment
 
@@ -145,7 +145,7 @@ flowchart TB
   The installer runs as an unprivileged user: it cannot read the ESP nor connect to the CryptEnroll socket of Debian.
 - 4c-1: not analysed. Lead: gnome-initial-setup, whose unit closes the session, is skipped on the drive.
 
-Decision on 2026-12-11: the recovery key stays on the console at the first boot (ADR-0016).
+Decision on 2026-12-11: the recovery key stays on the console at the first boot (ADR-0018).
 
 ## Next steps
 

@@ -1,4 +1,4 @@
-# ADR-0017: Graphical installer in a bundle present on the drive only
+# ADR-0019: Graphical installer in a bundle present on the drive only
 
 - **Status**: Proposed
 - **Date**: 2026-12-11
@@ -7,12 +7,12 @@
 
 ## Context
 
-The graphical installer ([ADR-0016](0016-graphical-installer-gnome-setup.md)) needs files that a workstation must not
+The graphical installer ([ADR-0018](0018-graphical-installer-gnome-setup.md)) needs files that a workstation must not
 have: the gnome-setup binary and its libraries, `gnome-initial-setup` (whose GDM session hosts gnome-setup), polkit
 rules that let the session user call
 `io.systemd.SysInstall` and `io.systemd.CryptEnroll` as root, and units that start it.
 
-[ADR-0015](0015-separate-workstation-installer-uki.md) puts the installer tools of the `usb` option in the root.
+[ADR-0017](0017-separate-workstation-installer-uki.md) puts the installer tools of the `usb` option in the root.
 `systemd-sysinstall` copies the root of the drive to the target disk, so an installed workstation gets them too.
 Polkit rules that allow erasing a disk must not reach a workstation.
 
