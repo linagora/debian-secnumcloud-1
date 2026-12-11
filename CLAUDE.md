@@ -14,17 +14,15 @@ Documentation site: <https://linagora.github.io/debian-secnumcloud-1/>, built fr
 | `mkosi.conf`, `clean.conf` | disk image: distribution, partitions, kernel command line, image cleanup |
 | `mkosi.images/core/` | base tree shared by every image (packages, `mkosi.extra/`, finalize scripts) |
 | `extension.conf`, `mkosi.images/<bundle>/` | bundles (sysext / confext) built on core; `devel`: debugging tools |
-| `mkosi.images/core/mkosi.profiles/`, `mkosi.profiles/` | mkosi profiles (`cloudimg`, `baremetal`, `desktop`, `dev`, `test`, `usb`) |
+| `mkosi.images/core/mkosi.profiles/`, `mkosi.profiles/` | mkosi profiles (`cloudimg`, `baremetal`, `desktop`, `dev`, `test`) |
 | `mkosi.networkd/` | `systemd-networkd` tree (`80-ethernet.network`, preset) added by `cloudimg` and `baremetal`; `desktop` uses NetworkManager |
 | `mkosi.repart/` | partitions of the built image (ESP, root, verity) |
 | `mkosi.images/core/mkosi.extra/usr/lib/repart.d/` | partitions created at first boot (empty second root slot, `/var`) |
 | `mkosi.images/core/mkosi.extra/usr/lib/repart.sysinstall.d/`, `.../ccbdos/repart/` | installer schemes: `standard`, `home-separe` (copies of `repart.d/`, keep identical) |
 | `mkosi.images/core/mkosi.extra/usr/lib/sysupdate.d/` | A/B update transfers (root, verity, signature, UKI); bundle transfers are written by `finalize-sysupdate`; `@UPDATE_URL@` replaced at build |
 | `mkosi.initrd.conf/` | initrd configuration |
-| `mkosi.installer/` | USB installer drive (`usb` option, `desktop`, `baremetal`): UKI profiles `live` and `install` of the drive UKI only, `loader.conf`, `extra/` (`ccbdos-sysinstall`) (ADR-0016, ADR-0017) |
-| `mkosi.images/core/mkosi.extra/etc/fstab` | `/var` and `/root` mounts (ADR-0013); the kernel command line mounts nothing |
 | `mkosi.finalize`, `mkosi.sandbox/usr/bin/` | build-time scripts run on the final tree (`/etc` redirections, update server URL and public key) |
-| `mkosi.postoutput` | after the build: `SHA256SUMS` and `SHA256SUMS.gpg` laid out for sysupdate; `dev-build` and `update-url` read by `just deploy`; `usb` option: installer drive image `.usb.raw.zst` (`build-installer-image`, ADR-0017) |
+| `mkosi.postoutput` | after the build: `SHA256SUMS` and `SHA256SUMS.gpg` laid out for sysupdate; `dev-build` and `update-url` read by `just deploy` |
 | `Justfile` | every build, VM and cleanup command; its header documents them |
 | `scripts/package-inventory` | `just packages`: generates `docs/getting-started/image-contents.md` from the `*.dpkg-status` files of the last build |
 | `env/Dockerfile` | local build container |
@@ -45,18 +43,13 @@ just build [profiles] [docker|srv]   # profiles first, then location: just build
 just fetch                           # copy the last server build into mkosi.output/
 just packages [target]               # regenerate docs/getting-started/image-contents.md from the last build
 just vm-create [no-firstboot]        # VM from the last build in mkosi.output/
-just build desktop,usb [srv]         # also build the installer drive image (.usb.raw.zst)
-just burn /dev/sdX                   # write the drive image of the last usb build to a USB drive
-just vm-usb                          # VM os-ccbdos-usb: emulated USB drive and blank disk, to test the installer
-just vm-gui [name], vm-console [name] # screen or serial console of a VM (default os-ccbdos)
-just vm-destroy [name]               # delete a VM, its UEFI variables, TPM state and disks
 just clean [srv]                     # remove outputs, cache and mkosi tools tree
 just gpgkey [srv]                    # dev GPG key signing SHA256SUMS (srv: copy the local key)
 just tls [srv]                       # dev CA and certificate of serve-updates (srv: copy the CA)
 just dev-setup                       # create the missing dev keys (verity, GPG, dev CA)
 just serve-updates                   # local HTTPS update server: https://192.168.122.1:8443/
 just release-keys                    # release keys in release/ (publishing workstation only)
-just release <target> [usb]          # release build: release keys, project update server; usb: installer drive
+just release <target>                # release build: release keys, project update server
 just deploy <target>                 # publish the release build (account ccbdos-release)
 just deploy-test                     # publish the current dev build to test/<machine>/ (account ccbdos-test)
 just test                            # autopkgtest on the last desktop,test build (docs/development/tests.md)
@@ -142,7 +135,7 @@ Applies to everything written for this repository: issues, PRs, commits, comment
 
 ## Vocabulary
 
-- **profile**: an mkosi profile only (`cloudimg`, `baremetal`, `desktop`: target, exactly one; `dev`, `test`, `usb`: options; `test` is for `just test` only, with `desktop`, never delivered; `usb`: installer drive, with `desktop` or `baremetal`).
+- **profile**: an mkosi profile only (`cloudimg`, `baremetal`, `desktop`: target, exactly one; `dev`, `test`: options; `test` is for `just test` only, with `desktop`, never delivered).
 - **bundle**: a system or configuration extension (sysext / confext) grouping tools for one use.
 - **core**: the base tree in `mkosi.images/core/`, shared by every image.
 

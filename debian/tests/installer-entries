@@ -1,6 +1,0 @@
-#!/bin/sh
-set -eu
-# Le menu du poste n'a pas les profils de la clé d'installation (ADR-0017). Après une mise à jour : ab-update
-. "$(dirname "$0")/lib.sh"
-
-no_installer_entries

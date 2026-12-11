@@ -6,7 +6,7 @@
 
 ## Goal
 
-Check whether mkosi can build an installable ISO, and see how `systemd-sysinstall` behaves on the `desktop` image—including how it uses ADR 0006's `standard` and `home-separe` partition schemes.
+Check whether mkosi can build an installable ISO, and see how `systemd-sysinstall` behaves on the `desktop` image—including how it uses ADR 0005's `standard` and `home-separe` partition schemes.
 
 ## Experiment
 
@@ -16,7 +16,7 @@ The initial `desktop,dev` image lacked `systemd-repart`, so the installer could 
 
 ## Findings
 
-- mkosi does not support ISO output. Its bootable `disk` format produces a raw image that can be copied to USB. (Corrected by the [2026-12-10 entry](2026-12-10-usb-installer.md): the `disk` image has an El Torito catalog and boots as an ISO, but not from a CD with systemd 262.)
+- mkosi does not support ISO output. Its bootable `disk` format produces a raw image that can be copied to USB.
 - `systemd-sysinstall` runs without prompting when given a device and `--erase=yes`. The `desktop` image lacks `systemd-repart`, so installation fails unless it is added.
 - Both `standard` and `home-separe` work with `systemd-repart` on a blank disk. With `home-separe`, `/var` is 3.1 GiB and `/home` 6.2 GiB; both are LUKS.
 - Using the default definitions, the installer copies the running root to the target, formats the ESP, and installs the UKI, credentials, boot entries, and `systemd-boot`. It creates only the ESP, signature, verity, and root A partitions.
@@ -31,7 +31,7 @@ Failed to issue io.systemd.BootControl.Install() varlink call: Read-only file sy
 
 ## Cause
 
-The `desktop` profile omits `systemd-repart`; the initrd has its own copy for first boot. The entry-token error appears to come from `bootctl install` trying to write into the read-only verity root. Whether shipping `/etc/kernel/entry-token` avoids this remains untested. (Cause and workaround: [2026-12-10 entry](2026-12-10-usb-installer.md).)
+The `desktop` profile omits `systemd-repart`; the initrd has its own copy for first boot. The entry-token error appears to come from `bootctl install` trying to write into the read-only verity root. Whether shipping `/etc/kernel/entry-token` avoids this remains untested.
 
 ## Next steps
 

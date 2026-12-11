@@ -1,5 +1,5 @@
 # Depends vide : la racine est en lecture seule, les dépendances sont dans mkosi.profiles/test
-Tests: boot, verity-root, readonly-etc, var-partition, dpkg-db, secure-boot, tpm2, var-tpm2, var-tpm2-reboot, var-recovery-key, desktop-session, uki-emergency, installer-entries, kernel-modules
+Tests: boot, verity-root, readonly-etc, var-partition, dpkg-db, secure-boot, tpm2, var-tpm2, var-tpm2-reboot, var-recovery-key, desktop-session, uki-emergency, kernel-modules
 Depends:
 Restrictions: needs-root, isolation-machine
 
