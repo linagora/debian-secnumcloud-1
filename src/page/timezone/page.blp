@@ -1,0 +1,31 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+using Gtk 4.0;
+using Adw 1;
+
+template $SetupTimezonePage : $SetupBasePage {
+  title: _("Time Zone");
+
+  ready: false;
+  next => $next() swapped;
+
+  child: Adw.StatusPage {
+    title: bind template.title;
+    description: _("The installed system uses this time zone.");
+    icon-name: "preferences-system-time-symbolic";
+
+    Gtk.ListBox {
+      selection-mode: none;
+
+      Adw.ComboRow timezone_row {
+        title: _("Time Zone");
+        enable-search: true;
+        search-match-mode: substring;
+
+        model: Gtk.StringList timezones {};
+        expression: expr item as <Gtk.StringObject>.string;
+      }
+
+      styles [ "boxed-list" ]
+    }
+  };
+}

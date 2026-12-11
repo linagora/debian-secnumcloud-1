@@ -22,9 +22,10 @@ polkit.addRule(function(action, subject) {
         action.id != "io.systemd.sysinstall.ListCandidateDevices" &&
         action.id != "io.systemd.cryptenroll.enroll" &&
         action.id != "io.systemd.cryptenroll.list-slots" &&
-        // CCBDos: language and keyboard pages set the live system, copied to the target by sysinstall
+        // CCBDos: language, keyboard and timezone pages set the live system, copied to the target by sysinstall
         action.id != "org.freedesktop.locale1.set-locale" &&
-        action.id != "org.freedesktop.locale1.set-keyboard")
+        action.id != "org.freedesktop.locale1.set-keyboard" &&
+        action.id != "org.freedesktop.timedate1.set-timezone")
         return undefined;
 
     if (subject.active == false || subject.local == false)
