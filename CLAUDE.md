@@ -21,7 +21,7 @@ Documentation site: <https://linagora.github.io/debian-secnumcloud-1/>, built fr
 | `mkosi.images/core/mkosi.extra/usr/lib/repart.sysinstall.d/`, `.../ccbdos/repart/` | installer schemes: `standard`, `home-separe` (copies of `repart.d/`, keep identical) |
 | `mkosi.images/core/mkosi.extra/usr/lib/sysupdate.d/` | A/B update transfers (root, verity, signature, UKI); bundle transfers are written by `finalize-sysupdate`; `@UPDATE_URL@` replaced at build |
 | `mkosi.initrd.conf/` | initrd configuration |
-| `mkosi.installer/` | USB installer drive (`usb` option, `desktop`, `baremetal`): UKI profiles `live` and `install` of the drive UKI only, `loader.conf`, `extra/` (`ccbdos-sysinstall`) (ADR-0016, ADR-0017) |
+| `mkosi.installer/` | USB installer drive (`usb` option, `desktop`, `baremetal`): UKI profiles `live` and `install` of the drive UKI only, `loader.conf`, `extra/` (`ccbdos-sysinstall`) (ADR-0016, ADR-0017); with `desktop`: profile `install-gui` (`uki-profiles-desktop/`) and the gnome-setup package (`gnome-setup/mkosi.prepare`: pinned download, built by `just deb` in the `gnome-setup-ccbdos` branch, ADR-0018) |
 | `mkosi.images/core/mkosi.extra/etc/fstab` | `/var` and `/root` mounts (ADR-0013); the kernel command line mounts nothing |
 | `mkosi.finalize`, `mkosi.sandbox/usr/bin/` | build-time scripts run on the final tree (`/etc` redirections, update server URL and public key) |
 | `mkosi.postoutput` | after the build: `SHA256SUMS` and `SHA256SUMS.gpg` laid out for sysupdate; `dev-build` and `update-url` read by `just deploy`; `usb` option: installer drive image `.usb.raw.zst` (`build-installer-image`, ADR-0017) |
@@ -48,6 +48,8 @@ just vm-create [no-firstboot]        # VM from the last build in mkosi.output/
 just build desktop,usb [srv]         # also build the installer drive image (.usb.raw.zst)
 just burn /dev/sdX                   # write the drive image of the last usb build to a USB drive
 just vm-usb                          # VM os-ccbdos-usb: emulated USB drive and blank disk, to test the installer
+just vm-usb-eject [name]             # remove the drive from the vm-usb VM after the install (default os-ccbdos-usb)
+just vm-start [name]                 # start a stopped VM and open its screen (default os-ccbdos)
 just vm-gui [name], vm-console [name] # screen or serial console of a VM (default os-ccbdos)
 just vm-destroy [name]               # delete a VM, its UEFI variables, TPM state and disks
 just clean [srv]                     # remove outputs, cache and mkosi tools tree
@@ -59,6 +61,7 @@ just release-keys                    # release keys in release/ (publishing work
 just release <target> [usb]          # release build: release keys, project update server; usb: installer drive
 just deploy <target>                 # publish the release build (account ccbdos-release)
 just deploy-test                     # publish the current dev build to test/<machine>/ (account ccbdos-test)
+just gnome-setup-publish <deb>       # publish a gnome-setup package (just deb of the fork) to images/packages/gnome-setup/, print the pin
 just test                            # autopkgtest on the last desktop,test build (docs/development/tests.md)
 just test-keep                       # keep that build as version N for the ab-update test
 just test-all                        # build N and N+1, run every test (local only, not srv)
