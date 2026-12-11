@@ -1,6 +1,6 @@
 # Installation
 
-The system is installed from a USB drive that holds the `desktop` or `baremetal` image. The drive boots the same signed root as the installed workstation. `systemd-sysinstall` copies this root to the internal disk, then installs the boot loader and the UKI (unified kernel image: kernel, initrd and command line in one signed file). The design is described in [ADR-0014](../adr/0014-usb-installer-uki-profiles.md).
+The system is installed from a USB drive that holds the `desktop` or `baremetal` image. The drive boots the same signed root as the installed workstation. `systemd-sysinstall` copies this root to the internal disk, then installs the boot loader and the UKI (unified kernel image: kernel, initrd and command line in one signed file). The design is described in [ADR-0016](../adr/0016-usb-installer-uki-profiles.md).
 
 ## Requirements
 

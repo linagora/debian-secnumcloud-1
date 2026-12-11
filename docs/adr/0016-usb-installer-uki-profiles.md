@@ -1,4 +1,4 @@
-# ADR-0014: USB installer drive with live and install UKI profiles
+# ADR-0016: USB installer drive with live and install UKI profiles
 
 - **Status**: Proposed
 - **Date**: 2026-12-10
