@@ -71,7 +71,14 @@ pub async fn create_account(account: &NewAccount) -> anyhow::Result<()> {
         info!("Account {} created", account.user_name);
         Ok(())
     } else {
-        let message = output.trim().lines().last().unwrap_or_default().to_string();
+        // A refused password ends with an ask-password failure: show the reason homed gave instead
+        let lines: Vec<&str> = output.trim().lines().collect();
+        let message = lines
+            .iter()
+            .find(|line| line.starts_with("Password too weak:"))
+            .or(lines.last())
+            .unwrap_or(&"")
+            .to_string();
         Err(anyhow!("homectl create failed ({}): {message}", process.exit_status()))
     }
 }
