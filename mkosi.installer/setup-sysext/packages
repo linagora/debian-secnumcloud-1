@@ -1,0 +1,6 @@
+# Paquets de départ de la sysext ccbdos-setup (split-setup-sysext, ADR-0019). Les paquets dont eux seuls
+# dépendent les suivent. Installés dans la racine par mkosi.profiles/usb/mkosi.conf.d/10-gnome-setup.conf.
+ccbdos-gnome-setup
+gnome-initial-setup
+# mcopy : systemd-repart copie la sysext dans l'ESP (vfat) du poste à l'installation
+mtools
