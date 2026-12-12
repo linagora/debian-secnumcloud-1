@@ -45,6 +45,8 @@ enrolls the key itself (libfido2), so gnome-setup has no FIDO2 code. The last pa
 Option 1.
 
 - The mode is chosen from the kernel command line: `ccbdos.installer` gives the installer, otherwise `initial-setup`.
+- The first boot asks again for the language, keyboard and timezone. The drive is set up by an administrator and the
+  workstation by the person who receives it: each one picks their own.
 - `gnome-setup.service` starts with `ccbdos.installer` or while the marker is absent. gnome-initial-setup and
   `systemd-homed-firstboot` are skipped while gnome-setup is installed (drop-ins of the package).
 - polkit grants `org.freedesktop.home1.create-home`, the locale, keyboard and timezone actions, and the start of
