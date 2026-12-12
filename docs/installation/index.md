@@ -91,7 +91,7 @@ Without the drive, the machine boots the internal disk. The first boot is the on
 3. `systemd-firstboot` takes the locale, keymap and timezone from the `firstboot.*` credentials written by the installer;
 4. GDM opens the `gnome-initial-setup` session, where gnome-setup asks for the language, the keyboard, the timezone and the account ([ADR-0020](../adr/0020-first-boot-account-gnome-setup.md)).
 
-The account is a `systemd-homed` account: its home is a LUKS2 image in `/home`, unlocked by the password. The `Security Key` switch also enrolls a FIDO2 key (`homectl create --fido2-device=auto`); touch the key when it blinks. The last page writes `/var/lib/ccbdos/firstboot-done` and closes the session, then GDM shows the login screen. The next boots go straight to the login screen.
+The account is a `systemd-homed` account: its home is a LUKS2 image in `/home`, unlocked by the password. homed refuses a password that fails its quality checks (libpwquality, 8 characters at least) and the page shows the reason. The `Security Key` switch also enrolls a FIDO2 key (`homectl create --fido2-device=auto`); touch the key when it blinks. The last page writes `/var/lib/ccbdos/firstboot-done` and closes the session, then GDM shows the login screen. The next boots go straight to the login screen.
 
 gnome-setup runs at the first boot only when the workstation was installed from a `desktop` drive, whose root holds gnome-setup. A `desktop` image without the `usb` option asks for the account on the console (`systemd-homed-firstboot`).
 
