@@ -6,3 +6,5 @@ Terminal=false
 Type=Application
 Categories=GTK;
 StartupNotify=true
+# CCBDos: started by gnome-setup.service only, hidden from the application grid of the workstation
+NoDisplay=true

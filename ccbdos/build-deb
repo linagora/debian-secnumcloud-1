@@ -43,7 +43,8 @@ Priority: optional
 Homepage: https://github.com/linagora/debian-secnumcloud-1/tree/gnome-setup-ccbdos
 Description: CCBDos graphical installer (gnome-setup fork)
  Fork of gnome-setup built from commit $COMMIT of the gnome-setup-ccbdos
- branch. Starts only when ccbdos.installer is on the kernel command line.
+ branch. Starts with ccbdos.installer on the kernel command line (installer), or
+ at the first boot of the workstation (first account).
 EOF
 
 deb="/out/ccbdos-gnome-setup_${version}_amd64.deb"
