@@ -434,7 +434,7 @@ push keys dest:
         --exclude='*' \
         {{out}}/ {{dest}}
 
-# Paquet construit par just deb dans la branche gnome-setup-ccbdos. Jamais remplacé : les branches qui l'épinglent
+# Paquet construit par just deb dans la branche gnome-setup-ccbdos-v2. Jamais remplacé : les branches qui l'épinglent
 # doivent toujours le trouver. Affiche les lignes de mkosi.prepare
 # Publie un paquet de gnome-setup dans images/packages/gnome-setup/ (compte ccbdos-release)
 [group('release')]
