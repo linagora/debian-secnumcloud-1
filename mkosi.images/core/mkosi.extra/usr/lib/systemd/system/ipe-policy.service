@@ -1,0 +1,14 @@
+# Politique IPE chargée avant sysinit.target (#126)
+
+[Unit]
+Description=Load the IPE policy of the booted version
+Documentation=https://docs.kernel.org/admin-guide/LSM/ipe.html
+DefaultDependencies=no
+After=local-fs.target
+Before=sysinit.target
+RequiresMountsFor=/boot
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/lib/ccbdos/ipe-load
