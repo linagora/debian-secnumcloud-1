@@ -145,7 +145,7 @@ mod imp {
                 self.header.set_icon_name(Some("drive-missing-symbolic"));
                 self.header.set_title(&gettext("No Usable Disks Detected"));
                 self.header.set_description(Some(&gettext(
-                    "Setup could not detect any disks that are suitable to install the operating system to. Make sure that all disks are properly connected and meet the minimum requirements for Setup, and that the device's firmware is configured correctly."
+                    "Unable to detect any disks that are suitable to install the operating system to. Make sure that all disks are properly connected and meet the minimum requirements, and that the device's firmware is configured correctly."
                 )));
                 self.power_off_button.set_visible(true);
             }

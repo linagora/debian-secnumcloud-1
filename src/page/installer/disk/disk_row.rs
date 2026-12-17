@@ -111,22 +111,22 @@ mod imp {
                 DiskStatus::Empty | DiskStatus::DataDetected => {}
                 DiskStatus::InsufficientFreeSpace => {
                     self.details_title.set_label(&gettext("Disk Has Insufficient Free Space"));
-                    self.details_desc.set_label(&gettext("This disk does not have enough free space for an installation. Setup will only offer to use the entire disk during installation."));
+                    self.details_desc.set_label(&gettext("This disk does not have enough free space for an installation. The entire disk will be erased."));
                 }
                 DiskStatus::Full => {
                     self.details_title.set_label(&gettext("Disk Is Full"));
-                    self.details_desc.set_label(&gettext("This disk is full or has very limit free space available. Setup will only offer to use the entire disk during installation."));
+                    self.details_desc.set_label(&gettext("This disk is full or has very limit free space available. The entire disk will be erased."));
                 }
                 DiskStatus::UnsupportedPartitionTable => {
                     self.details_title.set_label(&gettext("Disk Has Unsupported Partition Table"));
-                    self.details_desc.set_label(&gettext("This disk has an unsupported partition table. Only GTP is supported by Setup."));
+                    self.details_desc.set_label(&gettext("This disk has an unsupported partition table. Only GTP is supported."));
                 }
                 DiskStatus::TooSmall => {
                     let os_name = osinfo::name();
                     let min_disk_size = glib::format_size(disk.min_disk_size() as u64);
 
                     self.details_title.set_label(&gettext("Disk Too Small"));
-                    self.details_desc.set_label(&formatx!(gettext("This disk cannot be used by Setup to perform  an installation of {os_name} as it requires at least {min_disk_size} GB of available space."), os_name = os_name, min_disk_size = min_disk_size).expect("Proper translated format string"));
+                    self.details_desc.set_label(&formatx!(gettext("This disk cannot be used to perform an installation of {os_name} as it requires at least {min_disk_size} GB of available space."), os_name = os_name, min_disk_size = min_disk_size).expect("Proper translated format string"));
                 }
             }
 

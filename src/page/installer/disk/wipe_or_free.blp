@@ -8,7 +8,7 @@ template $SetupWipeOrFreePage : $SetupBasePage {
 
   child: Adw.StatusPage heading {
     title: _("Existing Data Found");
-    description: bind $apply_disk_name(template.disk as <$SetupDisk>.display_name, "Data detected on <b>{disk_name}</b>. Setup can use the entire disk, erasing all documents, software, and data on the disk, or install into available free space, preserving the existing data.") as <string>;
+    description: bind $apply_disk_name(template.disk as <$SetupDisk>.display_name, "Data detected on <b>{disk_name}</b>. The entire disk can be used, erasing all documents, software, and data on the disk, or install into available free space, preserving the existing data.") as <string>;
 
     Gtk.Box {
       orientation: vertical;
