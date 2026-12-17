@@ -1,0 +1,12 @@
+#!/bin/bash
+# SPDX-License-Identifier: LGPL-2.1-or-later
+
+# Fiches userdb des utilisateurs système ajoutés par le bundle (prometheus).
+# prometheus possède /var/lib/prometheus, gardé d'une version à l'autre : son ID est
+# fixé, sinon il dépend de l'ordre d'installation des paquets.
+
+set -eu -o pipefail
+
+mkosi-chroot groupmod --gid 900 prometheus
+mkosi-chroot usermod --uid 900 --gid 900 prometheus
+generate-userdb

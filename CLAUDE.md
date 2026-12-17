@@ -143,7 +143,7 @@ Applies to everything written for this repository: issues, PRs, commits, comment
 ## Vocabulary
 
 - **profile**: an mkosi profile only (`cloudimg`, `baremetal`, `desktop`: target, exactly one; `dev`, `test`, `usb`: options; `test` is for `just test` only, with `desktop`, never delivered; `usb`: installer drive, with `desktop` or `baremetal`).
-- **bundle**: a system or configuration extension (sysext / confext) grouping tools for one use.
+- **bundle**: a system extension (sysext) and, when it has files in `/etc`, its configuration extension (confext) `<bundle>-config`, grouping tools for one use.
 - **core**: the base tree in `mkosi.images/core/`, shared by every image.
 
 ## Skills
