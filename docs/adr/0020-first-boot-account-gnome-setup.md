@@ -16,7 +16,7 @@ runs `adduser` and fails on the read-only `/etc`. gnome-setup, the installer of 
 ([ADR-0018](0018-graphical-installer-gnome-setup.md)), already runs in the GDM `gnome-initial-setup` session. GDM opens
 this session when no account exists.
 
-The workstation root is the root of the drive, so it holds gnome-setup when it was installed from a `desktop` drive.
+The workstation root is the root of the drive. gnome-setup is in a sysext of the drive, not in that root.
 
 ## Considered options
 
@@ -56,14 +56,13 @@ Option 1.
 - The `gnome-initial-setup` session refuses to log out, so `gnome-session` waits 90 s when it is stopped. A drop-in
   sets `TimeoutStopSec=5s` on `gnome-session-manager@gnome-initial-setup.service`.
 
-gnome-setup stays in the root, as for the installer. Moving it to an extension merged only while the marker is absent
-gives nothing as long as the root holds it for the drive: it is built together with the installer bundle of
-[ADR-0019](0019-installer-bundle-drive-only.md).
+gnome-setup is in the sysext `ccbdos-setup` of the drive ([ADR-0019](0019-installer-bundle-drive-only.md)). The
+installer copies it to the ESP of the workstation, where it is merged until the marker exists.
 
 ## Consequences
 
 - The first boot has no account question on the console. The recovery key of `/var` is still offered there
   (`systemd-cryptenroll-firstboot`).
-- A `desktop` image built without the `usb` option has no gnome-setup and keeps the console wizard.
+- A workstation installed without the sysext (a `desktop` image without the `usb` option) keeps the console wizard.
 - The FIDO2 enrollment is not tested in a VM: it needs a physical key passed to the VM.
-- Follow-up: the `firstboot` bundle with the installer bundle; the recovery key page of gnome-setup for `/var`.
+- Follow-up: the recovery key page of gnome-setup for `/var`.
