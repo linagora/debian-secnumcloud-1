@@ -526,7 +526,9 @@ vm-destroy:
 test-keep:
     rm -rf test-previous
     mkdir test-previous
-    cp -a {{out}}/CCBDos-test_* {{out}}/devel {{out}}/devel-config {{out}}/SHA256SUMS* test-previous/
+    cp -a {{out}}/CCBDos-test_* {{out}}/SHA256SUMS* test-previous/
+    # Chaque bundle : dossier de mkosi.output/ avec un SHA256SUMS (core n'en a pas)
+    for d in {{out}}/*/; do if [[ -f "$d/SHA256SUMS" ]]; then cp -a "${d%/}" test-previous/; fi; done
     cp mkosi.version test-previous/mkosi.version
 
 # En local uniquement, pas sur srv : les builds passent par Docker et les tests démarrent une VM avec /dev/kvm.
