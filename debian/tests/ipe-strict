@@ -1,0 +1,92 @@
+#!/bin/sh
+set -eu
+# Option « IPE strict » du journal 2026-12-11-ima-appraisal : la politique chargée au
+# démarrage refuse op=EXECUTE hors initrd, racine et extensions signées. Chaque cas est
+# exécuté en audit (témoin), puis en enforce. Cas clé : la mémoire anonyme (JIT).
+
+ipe=/sys/kernel/security/ipe
+w=/var/tmp/ipe-strict
+mkdir -p "$w"
+
+allowed() {
+    "$@" >/dev/null 2>&1 || { echo "refusé à tort : $*"; exit 1; }
+    echo "autorisé : $*"
+}
+denied() {
+    if "$@" >/dev/null 2>&1; then echo "autorisé à tort : $*"; exit 1; fi
+    echo "refusé : $*"
+}
+
+for d in /tmp /dev/shm "$w"; do cp /usr/bin/true "$d/unsigned"; done
+cp /usr/lib/x86_64-linux-gnu/libz.so.1 "$w/unsigned.so"
+printf '#!/bin/sh\nexit 0\n' >"$w/script.sh"
+chmod +x "$w/script.sh"
+
+memfd_exec() {
+    python3 -c '
+import os
+fd = os.memfd_create("x")
+os.write(fd, open("/usr/bin/true", "rb").read())
+os.execv(f"/proc/self/fd/{fd}", ["x"])
+'
+}
+# LD_PRELOAD refusé n'est pas fatal : ld.so l'ignore avec un message
+preload() {
+    ! LD_PRELOAD="$w/unsigned.so" /usr/bin/true 2>&1 | grep -q 'cannot be preloaded'
+}
+# mov eax, 42 ; ret, en mémoire anonyme
+anon_rwx() {
+    python3 -c '
+import ctypes, mmap
+m = mmap.mmap(-1, mmap.PAGESIZE, prot=mmap.PROT_READ | mmap.PROT_WRITE | mmap.PROT_EXEC)
+m.write(b"\xb8\x2a\x00\x00\x00\xc3")
+assert ctypes.CFUNCTYPE(ctypes.c_int)(ctypes.addressof(ctypes.c_char.from_buffer(m)))() == 42
+'
+}
+# Schéma des JIT : mmap RW, copie du code, mprotect RX
+anon_mprotect() {
+    python3 -c '
+import ctypes, mmap
+code = b"\xb8\x2a\x00\x00\x00\xc3"
+libc = ctypes.CDLL(None, use_errno=True)
+libc.mmap.restype = ctypes.c_void_p
+libc.mmap.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_long]
+libc.mprotect.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int]
+p = libc.mmap(None, mmap.PAGESIZE, mmap.PROT_READ | mmap.PROT_WRITE, mmap.MAP_PRIVATE | mmap.MAP_ANONYMOUS, -1, 0)
+ctypes.memmove(p, code, len(code))
+assert libc.mprotect(p, mmap.PAGESIZE, mmap.PROT_READ | mmap.PROT_EXEC) == 0
+assert ctypes.CFUNCTYPE(ctypes.c_int)(p)() == 42
+'
+}
+
+test "$(cat $ipe/policies/ccbdos/active)" = 1
+mode=$(cat $ipe/enforce)
+trap 'echo "$mode" >$ipe/enforce' EXIT
+
+echo "--- témoins, audit"
+echo 0 >$ipe/enforce
+for f in /tmp/unsigned /dev/shm/unsigned "$w/unsigned" "$w/script.sh"; do allowed "$f"; done
+allowed /lib64/ld-linux-x86-64.so.2 "$w/unsigned"
+allowed memfd_exec
+allowed preload
+allowed anon_rwx
+allowed anon_mprotect
+
+echo "--- enforce"
+echo 1 >$ipe/enforce
+denied /tmp/unsigned
+denied /dev/shm/unsigned
+denied "$w/unsigned"
+denied "$w/script.sh"
+denied /lib64/ld-linux-x86-64.so.2 "$w/unsigned"
+denied memfd_exec
+denied preload
+denied anon_rwx
+denied anon_mprotect
+allowed /usr/bin/true
+# Le script est lu comme une donnée par l'interpréteur : IPE ne le voit pas
+allowed sh "$w/script.sh"
+echo 0 >$ipe/enforce
+
+# Preuves pour le journal R&D : refus en enforce, une ligne par cas
+journalctl -b -g 'IPE_ACCESS.*enforcing=1' --no-pager | grep -v 'action=ALLOW' | tail -n 20 || true
