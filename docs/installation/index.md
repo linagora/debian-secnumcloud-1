@@ -46,14 +46,14 @@ The last page asks to remove the USB drive. `Restart` stays disabled while the d
 
 Once the drive is removed, the running root is gone: every program start fails with `Input/output error`, and the user managers can no longer load `exit.target`. A clean stop of the session is not possible, so the drive profiles (`live`, `install`, `install-gui`) pull `ccbdos-live-shutdown.service` in the initrd. It copies a drop-in into `/run/systemd/system/user@.service.d/` that sets `TimeoutStopSec=5s`, and the restart takes a few seconds instead of the 120 s of `user@.service`. The installed workstation never runs this unit.
 
-gnome-setup is a fork kept in the `gnome-setup-ccbdos` branch of this repository. It is shipped as the Debian package `ccbdos-gnome-setup`, published on the project server. The image build does not compile it: `mkosi.installer/gnome-setup/mkosi.prepare` downloads the package pinned by its `deb=` and `sha256=` lines, checks the checksum and installs it with `dpkg`. Each branch carries its own pin, so it always builds the same gnome-setup.
+gnome-setup is a fork kept in the `gnome-setup-ccbdos-v2` branch of this repository. It is shipped as the Debian package `ccbdos-gnome-setup`, published on the project server. The image build does not compile it: `mkosi.installer/gnome-setup/mkosi.prepare` downloads the package pinned by its `deb=` and `sha256=` lines, checks the checksum and installs it with `dpkg`. Each branch carries its own pin, so it always builds the same gnome-setup.
 
 ### Publish a new gnome-setup
 
 On the publishing workstation, which holds the `ccbdos-release` SSH key. The package is built in a clone of the fork branch, the publication runs in this repository:
 
 ```sh
-just deb                                                    # in the gnome-setup-ccbdos branch
+just deb                                                    # in the gnome-setup-ccbdos-v2 branch
 just gnome-setup-publish <fork>/ccbdos/out/ccbdos-gnome-setup_<version>_amd64.deb
 ```
 
