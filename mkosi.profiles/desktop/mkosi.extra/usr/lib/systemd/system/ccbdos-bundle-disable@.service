@@ -1,0 +1,18 @@
+# Désactive le bundle %i et supprime ses images : il n'est plus fusionné au prochain boot.
+# Démarré par ccbdos-bundles, après autorisation polkit (voir ADR-0021).
+# %i est limité à [a-z0-9-] par la règle polkit : pas de motif ni de chemin dans les arguments.
+# Un préfixe - ignore l'échec : la confext <bundle>-config n'existe pas pour tous les bundles.
+
+[Unit]
+Description=Disable the %i bundle
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/systemd/systemd-sysupdate disable-feature %i
+ExecStart=/usr/bin/rm -f /var/lib/extensions/%i.raw /var/lib/confexts/%i-config.raw
+ExecStart=-/usr/bin/find /var/lib/extensions.d -maxdepth 1 -name '%i_*.raw' -delete
+ExecStart=-/usr/bin/find /var/lib/confexts.d -maxdepth 1 -name '%i-config_*.raw' -delete
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+RestrictSUIDSGID=yes

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Bundles
+Comment=Add or remove software bundles
+Exec=ccbdos-bundles
+Icon=package-x-generic
+Terminal=false
+Categories=System;Settings;GTK;
+StartupNotify=true
