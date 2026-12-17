@@ -1,0 +1,54 @@
+#!/bin/sh
+set -eu
+# Application Bundles (ADR-0021) : binaire présent, outils de build absents, unités et règle polkit
+# chargées, retrait d'un bundle par l'unité, et un utilisateur sans droits ne peut rien d'autre
+. "$(dirname "$0")/lib.sh"
+
+cleanup() {
+    rm -f /var/lib/extensions/devel.raw /var/lib/extensions.d/devel_test.raw
+    rm -rf /etc/sysupdate.d/devel.feature.d
+}
+trap cleanup EXIT
+
+# Le binaire et son lanceur sont dans l'image, sans paquet dpkg
+command -v ccbdos-bundles
+[ -f /usr/share/applications/org.ccbdos.Bundles.desktop ]
+
+# Aucun outil de compilation : ils restent dans l'overlay de build
+if dpkg -l | awk '$1 == "ii" && ($2 ~ /^(gcc|meson|ninja-build|pkgconf)(:|$)/ || $2 ~ /-dev(:|$)/) {print $2}' | grep .; then
+    echo "outil de compilation dans l'image"
+    exit 1
+fi
+
+# Les unités existent ; %A est remplacé par la version de l'image
+systemctl cat ccbdos-bundle-enable@devel.service ccbdos-bundle-disable@devel.service >/dev/null
+systemctl show -p ExecStart ccbdos-bundle-enable@devel.service | grep -q "update $(image_version)"
+
+# polkitd démarre à la demande et charge la règle sans erreur
+pkcheck --action-id org.freedesktop.systemd1.manage-units --process $$ || true
+[ -f /usr/share/polkit-1/rules.d/10-ccbdos-bundles.rules ]
+systemctl is-active polkit.service
+journalctl -b -u polkit.service --no-pager
+if journalctl -b -u polkit.service --no-pager | grep -iE "error|exception"; then
+    echo "erreur de polkit au chargement des règles"
+    exit 1
+fi
+
+# Retrait : l'unité supprime le lien et les images du bundle
+mkdir -p /var/lib/extensions /var/lib/extensions.d
+touch /var/lib/extensions.d/devel_test.raw
+ln -sf /var/lib/extensions.d/devel_test.raw /var/lib/extensions/devel.raw
+systemctl start ccbdos-bundle-disable@devel.service
+[ ! -e /var/lib/extensions/devel.raw ]
+[ ! -L /var/lib/extensions/devel.raw ]
+[ ! -e /var/lib/extensions.d/devel_test.raw ]
+
+# Un utilisateur sans droits ne démarre pas une autre unité et n'écrit pas dans les extensions
+if runuser -u nobody -- systemctl start ssh.service; then
+    echo "nobody a démarré ssh.service"
+    exit 1
+fi
+if runuser -u nobody -- touch /var/lib/extensions/intrus.raw; then
+    echo "nobody écrit dans /var/lib/extensions"
+    exit 1
+fi
