@@ -13,6 +13,8 @@
 #   just build desktop,usb           desktop + image de la clé d'installation (.usb.raw.zst)
 #   just burn /dev/sdX               écrit l'image de la clé du dernier build usb sur une clé USB
 #   just vm-usb                      VM démarrée sur une clé USB émulée, disque interne vierge (installation)
+#   just vm-usb-eject [nom]          retire la clé de la VM de vm-usb après l'installation (défaut os-ccbdos-usb)
+#   just vm-start [nom]              démarre une VM arrêtée et ouvre son écran (défaut os-ccbdos)
 #   just vm-gui [nom]                écran d'une VM (défaut os-ccbdos ; os-ccbdos-usb pour vm-usb), idem vm-console
 #   just vm-destroy [nom]            supprime une VM, ses variables EFI, son TPM et ses disques
 #   just gpgkey [srv]                clé GPG de dev qui signe SHA256SUMS (srv : copie la clé locale)
@@ -24,6 +26,7 @@
 #   just release desktop usb         idem, avec l'image de la clé d'installation (desktop, baremetal)
 #   just deploy cloudimg             publie le build release (compte ccbdos-release)
 #   just deploy-test                 publie le build dev dans test/<nom>/ (compte ccbdos-test)
+#   just gnome-setup-publish <deb>   publie un paquet gnome-setup (just deb du fork) dans images/packages/gnome-setup/
 #   CCBD_UPDATE_SERVER=vps just build cloudimg,dev   build de dev mis à jour depuis le VPS (défaut : local)
 #   just test                        tests autopkgtest sur le dernier build 'desktop,test'
 #   just test-keep                   garde ce build comme version N : le build suivant sert de N+1 à ab-update
@@ -114,6 +117,8 @@ update_url    := env("CCBD_UPDATE_URL", dev_url)
 # Alias SSH des comptes de publication (~/.ssh/config), limités à rsync dans leur dossier
 publish      := "ccbdos-release"
 publish_test := "ccbdos-test"
+# Paquets de gnome-setup (just gnome-setup-publish) : URL de publication
+gs_url       := release_url + "packages/gnome-setup/"
 # Clés de publication (ignorées par git), sur le poste de publication seulement
 rel          := "release"
 targets      := "cloudimg baremetal desktop"
@@ -429,6 +434,29 @@ push keys dest:
         --exclude='*' \
         {{out}}/ {{dest}}
 
+# Paquet construit par just deb dans la branche gnome-setup-ccbdos. Jamais remplacé : les branches qui l'épinglent
+# doivent toujours le trouver. Affiche les lignes de mkosi.prepare
+# Publie un paquet de gnome-setup dans images/packages/gnome-setup/ (compte ccbdos-release)
+[group('release')]
+gnome-setup-publish deb:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    name="$(basename {{deb}})"
+    [[ "$name" == ccbdos-gnome-setup_*_amd64.deb ]] || { echo "Paquet ccbdos-gnome-setup_<version>_amd64.deb attendu" >&2; exit 1; }
+    ! curl -sfI "{{gs_url}}$name" >/dev/null \
+        || { echo "{{gs_url}}$name existe déjà : un paquet publié n'est jamais remplacé" >&2; exit 1; }
+    # rsync crée les dossiers manquants de l'arborescence envoyée, pas ceux de la destination
+    stage="$(mktemp -d)"
+    trap 'rm -rf "$stage"' EXIT
+    mkdir -p "$stage/packages/gnome-setup"
+    cp {{deb}} "$stage/packages/gnome-setup/"
+    rsync --recursive --verbose "$stage/packages" {{publish}}:
+    sum="$(curl -sf "{{gs_url}}$name" | sha256sum | cut -d' ' -f1)"
+    [[ "$sum" == "$(sha256sum {{deb}} | cut -d' ' -f1)" ]] || { echo "Le fichier servi diffère du paquet local" >&2; exit 1; }
+    echo "Lignes de mkosi.installer/gnome-setup/mkosi.prepare :"
+    echo "deb=$name"
+    echo "sha256=$sum"
+
 # --- libvirt ---------------------------------------------------------------
 
 # Serveur de mise à jour local en HTTPS : sert mkosi.output sur https://192.168.122.1:8443/ (Ctrl-C pour arrêter)
@@ -522,6 +550,15 @@ vm-create mode="firstboot":
         echo "VM {{vm_name}} démarrée : 'just vm-console' ou 'just vm-ssh' pour s'y connecter"
     fi
 
+# Démarre la VM si elle est arrêtée, puis ouvre son écran (vm-gui)
+[group('vm')]
+vm-start name=vm_name:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    virsh {{virsh_c}} dominfo {{name}} &>/dev/null || { echo "Pas de VM {{name}} : lancer 'just vm-create'" >&2; exit 1; }
+    [[ $(LC_ALL=C virsh {{virsh_c}} domstate {{name}}) == running ]] || virsh {{virsh_c}} start {{name}}
+    just vm-gui {{name}}
+
 # Ouvre l'écran de la VM dans une fenêtre virt-viewer (détachée du terminal)
 [group('vm')]
 vm-gui name=vm_name:
@@ -585,6 +622,24 @@ vm-usb: docker-image usb-raw
     echo "VM $name démarrée : menu systemd-boot, entrée Live System ou Install CCBDos"
     echo "Console série : virsh {{virsh_c}} console $name"
     just vm-gui "$name"
+
+# VM en marche : retrait à chaud et dans la définition. Le fichier de la clé reste dans ~/.vm (vm-destroy le supprime).
+# Retire la clé USB de la VM de vm-usb, après l'installation : le redémarrage se fait sur le disque interne
+[group('vm')]
+vm-usb-eject name=(vm_name + "-usb"):
+    #!/usr/bin/env bash
+    set -euo pipefail
+    virsh {{virsh_c}} dominfo {{name}} &>/dev/null || { echo "Pas de VM {{name}} : lancer 'just vm-usb'" >&2; exit 1; }
+    key={{vm_dir}}/{{name}}.raw
+    if ! virsh {{virsh_c}} domblklist {{name}} | grep -qF "$key"; then
+        echo "Clé déjà retirée de {{name}}"
+    elif [[ $(LC_ALL=C virsh {{virsh_c}} domstate {{name}}) == running ]]; then
+        virt-xml {{virsh_c}} {{name}} --remove-device --disk path="$key" --update \
+            || { echo "Retrait à chaud refusé : éteindre la VM ('virsh {{virsh_c}} destroy {{name}}') puis relancer" >&2; exit 1; }
+    else
+        virt-xml {{virsh_c}} {{name}} --remove-device --disk path="$key"
+    fi
+    virsh {{virsh_c}} domblklist {{name}}
 
 # name : os-ccbdos par défaut, os-ccbdos-usb pour la VM de vm-usb (clé et disque interne)
 # Arrête et supprime la VM (définition, variables EFI, état du TPM émulé et disques dans ~/.vm)

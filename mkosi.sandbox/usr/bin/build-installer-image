@@ -17,7 +17,12 @@ img="$OUTPUTDIR/$output.usb.raw"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
-build-installer-uki "$station" "$work/unsigned.efi" "$SRCDIR"/mkosi.installer/uki-profiles/*.conf
+profiles=("$SRCDIR"/mkosi.installer/uki-profiles/*.conf)
+# Installation graphique (gnome-setup, ADR-0018) : compilée pour la cible desktop seulement
+if [[ " ${PROFILES:-} " == *" desktop "* ]]; then
+    profiles+=("$SRCDIR"/mkosi.installer/uki-profiles-desktop/*.conf)
+fi
+build-installer-uki "$station" "$work/unsigned.efi" "${profiles[@]}"
 sbsign --key "$keys/mkosi.key" --cert "$keys/mkosi.crt" --output "$work/installer.efi" "$work/unsigned.efi"
 
 zstd -d -q -f "$OUTPUTDIR/$output.raw.zst" -o "$img"
