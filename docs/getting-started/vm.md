@@ -63,12 +63,13 @@ You also need an image in `mkosi.output/` (see [Building the image](build.md)) a
 |---|---|
 | `just vm-create` | (re)create the VM from the latest image; the first-boot wizard opens in a window |
 | `just vm-create no-firstboot` | same, first-boot answers pre-filled (hostname, locale, keymap, timezone) |
-| `just vm-console` | serial console, starts the VM if needed (`Ctrl-]` to exit) |
-| `just vm-gui` | graphical console in virt-viewer |
+| `just vm-usb` | VM `os-ccbdos-usb` booted from an emulated USB installer drive, with a blank disk (see [Installation](../installation/index.md#test-in-a-vm)) |
+| `just vm-console [name]` | serial console, starts the VM if needed (`Ctrl-]` to exit) |
+| `just vm-gui [name]` | graphical console in virt-viewer |
 | `just vm-ssh` | SSH as `root` |
-| `just vm-destroy` | delete the VM, its UEFI variables and its TPM state |
+| `just vm-destroy [name]` | delete the VM, its UEFI variables, its TPM state and its disks in `~/.vm/` |
 
-`just vm-create` always starts from a fresh state: it destroys the previous VM and works on a copy of the image in `~/.vm/`, so the build output stays untouched. Your public SSH key is injected as a systemd credential (SMBIOS), not built into the image.
+`just vm-create` always starts from a fresh state: it destroys the previous VM and works on a copy of the image in `~/.vm/`, so the build output stays untouched. Your public SSH key is injected as a systemd credential (SMBIOS), not built into the image. `vm-console`, `vm-gui` and `vm-destroy` act on `os-ccbdos` by default; give `os-ccbdos-usb` for the VM of `just vm-usb`.
 
 ## Secure Boot and TPM2
 

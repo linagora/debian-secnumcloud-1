@@ -94,13 +94,16 @@ just build srv   # sync + build on the server
 just fetch       # download the latest server image
 ```
 
-`just build srv` sends the working tree with `just sync` (without `.git` or ignored files), then builds in `~/ccbdos` on the server. `just fetch` compresses the image with zstd for the transfer, downloads it into `mkosi.output/` and updates the local `mkosi.version`.
+`just build srv` sends the working tree with `just sync` (without `.git` or ignored files), then builds in `~/ccbdos` on the server. `just fetch` downloads the compressed files into `mkosi.output/`, decompresses the disk image and updates the local `mkosi.version`.
 
 Each build gets a new version (`mkosi.bump`, format `YY.MMDD.HHMMSS`), written to `mkosi.version`. The disk image is:
 
 ```text
+mkosi.output/CCBDos_<version>_x86-64.raw.zst
 mkosi.output/CCBDos_<version>_x86-64.raw
 ```
+
+The `.raw.zst` file is the one checked by `SHA256SUMS`. `mkosi.postoutput` decompresses it to `.raw` and points the `CCBDos_<version>_x86-64` link to it: `just burn` and `just vm-usb` read this raw image; `just vm-create` decompresses the `.raw.zst` itself. The update server gets the compressed files only.
 
 The full build log is saved with a timestamp in `logs/`.
 
