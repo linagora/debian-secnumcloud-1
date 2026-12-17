@@ -1,0 +1,109 @@
+#!/usr/bin/env python3
+# UKI de la clé d'installation : l'UKI du poste (construite par mkosi) plus les profils de la clé
+# (mkosi.installer/uki-profiles/), ajoutés après les siens (ADR-0017).
+# Chaque profil ajoute une section .profile et une .cmdline (cmdline de base + la sienne), comme mkosi
+# et ukify --join-profile. Les sections du poste et son .pcrsig restent tels quels. La sortie n'est pas
+# signée : sbsign ensuite (build-installer-image).
+#
+# build-installer-uki <UKI du poste> <sortie> <profil.conf>...
+
+import sys
+from pathlib import Path
+
+import pefile
+
+
+def parse_profile(path):
+    """Profile= et Cmdline= d'un fichier [UKIProfile] de mkosi (valeurs sur plusieurs lignes)."""
+    values = {'Profile': [], 'Cmdline': [], 'SignExpectedPcr': []}
+    key = None
+    for line in path.read_text().splitlines():
+        text = line.strip()
+        if not text or text.startswith('#'):
+            continue
+        # Nouvelle clé (Profile=, Cmdline=...) ou en-tête de section ; sinon suite de la valeur
+        if not line[0].isspace():
+            key, _, text = text.partition('=')
+        if key in values and text:
+            values[key].append(text)
+
+    # Un profil ajouté ici n'entre pas dans .pcrsig : il ne doit pas en attendre
+    if values['SignExpectedPcr'] != ['no']:
+        sys.exit(f'{path}: SignExpectedPcr=no obligatoire')
+
+    # Même écriture que mkosi (build_uki_profiles) : guillemets si la valeur n'est pas alphanumérique
+    profile = ''
+    for item in values['Profile']:
+        k, v = item.split('=', 1)
+        if not v.isalnum():
+            v = f'"{v}"'
+        profile += f'{k}={v}\n'
+    return profile.encode(), [arg for text in values['Cmdline'] for arg in text.split()]
+
+
+def round_up(value, alignment):
+    return -(-value // alignment) * alignment
+
+
+def append_section(pe, name, data):
+    """Ajoute une section en fin de fichier, comme ukify (pe_add_sections)."""
+    header = pe.OPTIONAL_HEADER
+    last = pe.sections[-1]
+
+    section = pefile.SectionStructure(pe.__IMAGE_SECTION_HEADER_format__, pe=pe)
+    section.__unpack__(bytes(section.sizeof()))
+    offset = last.get_file_offset() + section.sizeof()
+    if offset + section.sizeof() > header.SizeOfHeaders:
+        sys.exit(f'Plus de place dans les en-têtes PE pour la section {name}')
+
+    section.set_file_offset(offset)
+    section.Name = name.encode()
+    section.Misc_VirtualSize = len(data)
+    section.PointerToRawData = round_up(len(pe.__data__), header.FileAlignment)
+    section.SizeOfRawData = round_up(len(data), header.FileAlignment)
+    section.VirtualAddress = round_up(last.VirtualAddress + last.Misc_VirtualSize, header.SectionAlignment)
+    section.IMAGE_SCN_MEM_READ = True
+    section.IMAGE_SCN_CNT_INITIALIZED_DATA = True
+
+    pe.__data__ = (
+        pe.__data__[:]
+        + bytes(section.PointerToRawData - len(pe.__data__))
+        + data
+        + bytes(section.SizeOfRawData - len(data))
+    )
+    pe.FILE_HEADER.NumberOfSections += 1
+    header.SizeOfInitializedData += len(data)
+    pe.__structures__.append(section)
+    pe.sections.append(section)
+
+
+def main(station, output, *profiles):
+    pe = pefile.PE(station, fast_load=True)
+
+    # Signature Secure Boot du poste retirée : elle couvre le fichier entier, la clé est resignée
+    security = pe.OPTIONAL_HEADER.DATA_DIRECTORY[pefile.DIRECTORY_ENTRY['IMAGE_DIRECTORY_ENTRY_SECURITY']]
+    if security.VirtualAddress:
+        pe.__data__ = pe.__data__[: security.VirtualAddress]
+        security.VirtualAddress = security.Size = 0
+
+    # Cmdline de base : la première .cmdline, avant tout .profile (sans le NUL final)
+    cmdline = next(s for s in pe.sections if s.Name.rstrip(b'\0') == b'.cmdline')
+    base = cmdline.get_data(length=cmdline.Misc_VirtualSize).rstrip(b'\0').decode()
+
+    for path in profiles:
+        profile, args = parse_profile(Path(path))
+        append_section(pe, '.profile', profile)
+        append_section(pe, '.cmdline', ' '.join([base, *args]).encode() + b'\0')
+
+    # Somme de contrôle recalculée par sbsign
+    header = pe.OPTIONAL_HEADER
+    header.CheckSum = 0
+    last = pe.sections[-1]
+    header.SizeOfImage = round_up(last.VirtualAddress + last.Misc_VirtualSize, header.SectionAlignment)
+    pe.write(output)
+
+
+if __name__ == '__main__':
+    if len(sys.argv) < 4:
+        sys.exit('build-installer-uki <UKI du poste> <sortie> <profil.conf>...')
+    main(*sys.argv[1:])
