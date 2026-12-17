@@ -3,7 +3,7 @@
 - **Author**: raphael
 - **Related issue**: #126
 - **Outcome**: Partially works
-- **Code**: not merged, kept on two branches: [`feat/126-ipe-strict`](https://github.com/linagora/debian-secnumcloud-1/tree/feat/126-ipe-strict) and [`feat/126-ipe-kernel-noexec`](https://github.com/linagora/debian-secnumcloud-1/tree/feat/126-ipe-kernel-noexec)
+- **Code**: not merged, kept on two tags: [`feat/126-ipe-strict`](https://github.com/linagora/debian-secnumcloud-1/tree/exp/126-ipe-strict) and [`feat/126-ipe-kernel-noexec`](https://github.com/linagora/debian-secnumcloud-1/tree/exp/126-ipe-kernel-noexec)
 
 ## Goal
 
@@ -22,7 +22,7 @@ The code of each option stays on its branch and is not merged into `main`:
 
 Environment: `baremetal,test` image built on the build server, kernel `7.3.8+deb14-amd64`, systemd 262.2-1, VM started by `just test` (Secure Boot, TPM2, kernel lockdown active).
 
-Policy: the one of [ADR-0013](https://github.com/linagora/debian-secnumcloud-1/blob/feat/126-ipe-strict/docs/adr/0013-ipe-policy-delivery.md) (branch `feat/126-ipe-strict`), generated at build by `publish-ipe` and loaded at boot by `ipe-policy.service`. For `EXECUTE` (also `KMODULE` and `FIRMWARE`):
+Policy: the one of [ADR-0013](https://github.com/linagora/debian-secnumcloud-1/blob/exp/126-ipe-strict/docs/adr/0013-ipe-policy-delivery.md) (branch `feat/126-ipe-strict`), generated at build by `publish-ipe` and loaded at boot by `ipe-policy.service`. For `EXECUTE` (also `KMODULE` and `FIRMWARE`):
 
 ```text
 DEFAULT op=EXECUTE action=DENY
