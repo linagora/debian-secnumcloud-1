@@ -1,8 +1,10 @@
 # gnome-setup, CCBDos fork
 
-> This branch (`gnome-setup-ccbdos` of
-> <https://github.com/linagora/debian-secnumcloud-1>) is the `utah` branch of
-> hanthor/gnome-setup with the patches of the CCBDos installer (ADR-0018 of that
+> This branch (`gnome-setup-ccbdos-v2` of
+> <https://github.com/linagora/debian-secnumcloud-1>) is the `main` branch of
+> <https://gitlab.gnome.org/Teams/STF/setup> at commit `96acda0`, with fixes from
+> the `utah` branch of hanthor/gnome-setup and the patches of the CCBDos
+> installer (ADR-0018 of that
 > repository). It is never merged into `main`. The image installs it as the
 > `ccbdos-gnome-setup` package: `just deb` builds the package of the current
 > commit in a Debian forky container (`ccbdos/`), then `just gnome-setup-publish`
