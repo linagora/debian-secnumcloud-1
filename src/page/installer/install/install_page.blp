@@ -16,18 +16,8 @@ template $SetupInstallPage : $SetupBasePage {
 
       Gtk.ProgressBar progress {}
 
-      Gtk.Box {
-        orientation: horizontal;
-        spacing: 6;
-
-        Gtk.Spinner {
-          spinning: true;
-        }
-
-        Gtk.Label status {
-          halign: start;
-          styles [ "dim-label" ]
-        }
+      Gtk.Label status {
+        styles [ "dim-label" ]
       }
     }
 
