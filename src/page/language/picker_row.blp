@@ -4,7 +4,6 @@ using Gtk 4.0;
 template $SetupLanguagePickerRow : Gtk.ListBoxRow {
   Gtk.Box {
     spacing: 6;
-    valign: center;
     styles ["header"]
 
     Gtk.Box {
@@ -13,11 +12,13 @@ template $SetupLanguagePickerRow : Gtk.ListBoxRow {
 
       Gtk.Label title {
         xalign: 0;
+        ellipsize: end;
         styles ["title"]
       }
 
       Gtk.Label subtitle {
         xalign: 0;
+        ellipsize: end;
         styles ["subtitle"]
       }
     }
