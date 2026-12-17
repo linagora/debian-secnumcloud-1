@@ -33,3 +33,8 @@ Restrictions: needs-root, isolation-machine, breaks-testbed
 Test-Command: debian/tests/var-tpm2-refus 11
 Depends:
 Restrictions: needs-root, isolation-machine, breaks-testbed
+
+# noexec sur /tmp, d'où autopkgtest lance les tests, et memfd_noexec irréversible : VM neuve ensuite
+Tests: ipe-kernel-noexec
+Depends:
+Restrictions: needs-root, isolation-machine, breaks-testbed

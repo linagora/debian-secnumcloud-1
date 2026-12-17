@@ -1,0 +1,121 @@
+#!/bin/sh
+set -eu
+# Option « IPE pour le chargement noyau, noexec pour les fichiers » (#126). La politique
+# chargée au démarrage laisse l'exécution libre et limite modules et firmwares à l'initrd,
+# à la racine et aux extensions signées. noexec-setup ajoute noexec, memfd_noexec et la
+# restriction des user namespaces. Chaque cas est exécuté avant (témoin) puis après.
+
+ipe=/sys/kernel/security/ipe
+w=/var/tmp/ipe-noexec
+mkdir -p "$w"
+
+allowed() {
+    "$@" >/dev/null 2>&1 || { echo "refusé à tort : $*"; exit 1; }
+    echo "autorisé : $*"
+}
+denied() {
+    if "$@" >/dev/null 2>&1; then echo "autorisé à tort : $*"; exit 1; fi
+    echo "refusé : $*"
+}
+
+for d in /tmp /dev/shm "$w" /root; do cp /usr/bin/true "$d/unsigned"; done
+cp /usr/lib/x86_64-linux-gnu/libz.so.1 "$w/unsigned.so"
+printf '#!/bin/sh\nexit 0\n' >"$w/script.sh"
+chmod +x "$w/script.sh"
+# Module Debian signé, copié hors de la racine : le lockdown l'accepte, IPE doit le refuser
+cp "$(modinfo -F filename dummy)" "$w/"
+mod="$w/$(basename "$(modinfo -F filename dummy)")"
+
+memfd_exec() {
+    python3 -c '
+import os
+fd = os.memfd_create("x")
+os.write(fd, open("/usr/bin/true", "rb").read())
+os.execv(f"/proc/self/fd/{fd}", ["x"])
+'
+}
+preload() {
+    ! LD_PRELOAD="$w/unsigned.so" /usr/bin/true 2>&1 | grep -q 'cannot be preloaded'
+}
+anon_rwx() {
+    python3 -c '
+import ctypes, mmap
+m = mmap.mmap(-1, mmap.PAGESIZE, prot=mmap.PROT_READ | mmap.PROT_WRITE | mmap.PROT_EXEC)
+m.write(b"\xb8\x2a\x00\x00\x00\xc3")
+assert ctypes.CFUNCTYPE(ctypes.c_int)(ctypes.addressof(ctypes.c_char.from_buffer(m)))() == 42
+'
+}
+anon_mprotect() {
+    python3 -c '
+import ctypes, mmap
+code = b"\xb8\x2a\x00\x00\x00\xc3"
+libc = ctypes.CDLL(None, use_errno=True)
+libc.mmap.restype = ctypes.c_void_p
+libc.mmap.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_long]
+libc.mprotect.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int]
+p = libc.mmap(None, mmap.PAGESIZE, mmap.PROT_READ | mmap.PROT_WRITE, mmap.MAP_PRIVATE | mmap.MAP_ANONYMOUS, -1, 0)
+ctypes.memmove(p, code, len(code))
+assert libc.mprotect(p, mmap.PAGESIZE, mmap.PROT_READ | mmap.PROT_EXEC) == 0
+assert ctypes.CFUNCTYPE(ctypes.c_int)(p)() == 42
+'
+}
+# Contournement de noexec : un compte non root monte son propre tmpfs dans un user namespace
+userns_tmpfs() {
+    runuser -u test -- unshare -Urm sh -c 'mount -t tmpfs t /mnt && cp /usr/bin/true /mnt/t && /mnt/t'
+}
+# root garde ce droit : limite de l'option, consignée
+root_tmpfs() {
+    unshare -m sh -c 'mount -t tmpfs t /mnt && cp /usr/bin/true /mnt/t && /mnt/t'
+}
+insmod_copy() { insmod "$mod" && rmmod dummy; }
+modprobe_usr() { modprobe dummy && rmmod dummy; }
+
+test "$(cat $ipe/policies/ccbdos/active)" = 1
+test "$(cat $ipe/enforce)" = 1
+! lsmod | grep -q '^dummy ' || rmmod dummy
+
+echo "--- témoins, sans noexec ni restriction"
+for f in /tmp/unsigned /dev/shm/unsigned "$w/unsigned" /root/unsigned "$w/script.sh"; do allowed "$f"; done
+allowed /lib64/ld-linux-x86-64.so.2 "$w/unsigned"
+allowed memfd_exec
+allowed preload
+allowed anon_rwx
+allowed anon_mprotect
+allowed userns_tmpfs
+allowed root_tmpfs
+allowed modprobe_usr
+# Témoin du module copié : IPE en audit, sinon il serait refusé dès ici
+echo 0 >$ipe/enforce
+allowed insmod_copy
+echo 1 >$ipe/enforce
+
+echo "--- IPE noyau, enforce"
+denied insmod_copy
+allowed modprobe_usr
+
+echo "--- noexec-setup"
+/usr/lib/ccbdos/ipe/noexec-setup
+findmnt -rn -O rw -o TARGET,FSTYPE,OPTIONS
+left=$(findmnt -rn -O rw,nonoexec -t noautofs -o TARGET,FSTYPE | grep -v ' fuse' || true)
+[ -z "$left" ] || { echo "montages en écriture sans noexec :"; echo "$left"; exit 1; }
+# Limite : montages FUSE (portail de documents de la session) sans noexec, et fusermount3
+# setuid qui laisse un compte non root monter du FUSE
+findmnt -rn -O rw,nonoexec -o TARGET,FSTYPE,OPTIONS | grep ' fuse' || true
+ls -l /usr/bin/fusermount3 2>/dev/null || echo "fusermount3 absent"
+denied /tmp/unsigned
+denied /dev/shm/unsigned
+denied "$w/unsigned"
+denied /root/unsigned
+denied "$w/script.sh"
+denied /lib64/ld-linux-x86-64.so.2 "$w/unsigned"
+denied memfd_exec
+denied preload
+denied userns_tmpfs
+allowed root_tmpfs
+allowed anon_rwx
+allowed anon_mprotect
+allowed /usr/bin/true
+allowed sh "$w/script.sh"
+
+# Preuves pour le journal R&D : refus IPE en enforce
+journalctl -b -g 'IPE_ACCESS.*enforcing=1' --no-pager | grep -v 'action=ALLOW' | tail -n 20 || true

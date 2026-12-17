@@ -1,0 +1,17 @@
+#!/bin/sh
+# Option « IPE pour le chargement noyau, noexec pour les fichiers » (#126), activée à chaud :
+# noexec sur chaque montage en écriture, memfd non exécutables, user namespaces réservés à
+# root. Profil test seulement. Irréversible jusqu'au redémarrage pour memfd_noexec.
+set -eu
+
+# findmnt -r encode les espaces (\x20) : aucun montage de l'image n'en contient.
+# autofs : point de déclenchement, le système de fichiers monté derrière est traité.
+# FUSE : pas de remount possible (mount cherche un helper), consigné par le test
+findmnt -rn -O rw,nonoexec -t noautofs -o TARGET,FSTYPE | while read -r t fs; do
+    case $fs in fuse*) continue ;; esac
+    mount -o remount,noexec "$t" || echo "noexec impossible : $t" >&2
+done
+# 2 : un memfd ne peut pas devenir exécutable, la valeur ne peut plus baisser
+sysctl -qw vm.memfd_noexec=2
+# Réglage propre au noyau Debian : 0 interdit unshare -U aux comptes non root
+sysctl -qw kernel.unprivileged_userns_clone=0
