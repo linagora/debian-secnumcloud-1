@@ -9,7 +9,7 @@ template $SetupInstallDonePage : $SetupBasePage {
   can-pop: false;
 
   child: Adw.StatusPage info {
-    title: _("Installation Complete!");
+    title: _("Installation Complete");
     description: bind $in_session(_("{os_name} has been installed to this device. Reboot now to start using {os_name} or continue to test in this evaluation environment."),
                                   _("{os_name} has been installed to this device. Reboot now to start using {os_name}"))
                                         as <string>;
