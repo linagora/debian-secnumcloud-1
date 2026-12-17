@@ -13,3 +13,4 @@ The R&D journal records the experiments carried out on the project, **including 
 | Date | Topic | Outcome |
 |---|---|---|
 | [2026-12-09](2026-12-09-ipe-manual-policy.md) | IPE policy loaded by hand | Works |
+| [2026-12-17](2026-12-17-ipe-options.md) | IPE options for execution control, tested | TODO |
