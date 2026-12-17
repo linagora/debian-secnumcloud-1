@@ -84,6 +84,7 @@ nav = [
         "rd-journal/2026-12-11-graphical-installer.md",
         "rd-journal/2026-12-11-secure-boot-db-pcr7.md",
         "rd-journal/2026-12-17-gnome-setup-upstream.md",
+        "rd-journal/2026-12-17-installer-locale.md",
     ] },
 ]
 
