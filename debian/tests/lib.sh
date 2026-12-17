@@ -27,3 +27,12 @@ else:
     sys.exit("aucune entrée pour " + version + " " + option)
 ' "$1" "${2:-}"
 }
+
+# Aucune entrée de la clé d'installation (Live System, Install CCBDos) dans le menu du poste (ADR-0017)
+no_installer_entries() {
+    if bootctl list --json=short | grep -q -e 'Live System' -e 'Install CCBDos' -e 'fstab=no'; then
+        bootctl list --no-pager >&2
+        echo "entrée de la clé d'installation dans le menu du poste" >&2
+        exit 1
+    fi
+}

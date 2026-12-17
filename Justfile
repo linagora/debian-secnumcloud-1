@@ -10,7 +10,8 @@
 #   just clean [srv]                 remise à zéro : sorties, cache et outillage mkosi
 #   just shell [srv]                 shell de débogage (conteneur de build ou serveur)
 #   just vm-create [no-firstboot]    VM depuis le dernier build de mkosi.output
-#   just burn /dev/sdX               écrit le dernier build sur une clé USB (mkosi burn), clé d'installation
+#   just build desktop,usb           desktop + image de la clé d'installation (.usb.raw.zst)
+#   just burn /dev/sdX               écrit l'image de la clé du dernier build usb sur une clé USB
 #   just vm-usb                      VM démarrée sur une clé USB émulée, disque interne vierge (installation)
 #   just vm-gui [nom]                écran d'une VM (défaut os-ccbdos ; os-ccbdos-usb pour vm-usb), idem vm-console
 #   just vm-destroy [nom]            supprime une VM, ses variables EFI, son TPM et ses disques
@@ -20,6 +21,7 @@
 #   just serve-updates               serveur de mise à jour local : https://192.168.122.1:8443/
 #   just release-keys                clés de publication (release/) : verity, Secure Boot, GPG
 #   just release cloudimg            build de publication d'une cible (clés release/, serveur du projet)
+#   just release desktop usb         idem, avec l'image de la clé d'installation (desktop, baremetal)
 #   just deploy cloudimg             publie le build release (compte ccbdos-release)
 #   just deploy-test                 publie le build dev dans test/<nom>/ (compte ccbdos-test)
 #   CCBD_UPDATE_SERVER=vps just build cloudimg,dev   build de dev mis à jour depuis le VPS (défaut : local)
@@ -36,7 +38,8 @@
 #   Options :
 #     dev         initrd de débogage : console d'urgence en bash, sans sulogin (jamais en production)
 #     test        compte de test pour 'just test' (jamais livré, avec desktop, sans dev)
-#   Exemples : cloudimg | cloudimg,dev | baremetal | baremetal,dev | desktop | desktop,dev | desktop,test
+#     usb         image de la clé d'installation (.usb.raw.zst), avec desktop ou baremetal
+#   Exemples : cloudimg | cloudimg,dev | baremetal | baremetal,usb | desktop | desktop,dev,usb | desktop,test
 #
 # Réglages propres à chacun : variables d'environnement, ou fichier .env local (ignoré par git)
 #   CCBD_PROFILE=cloudimg             profils par défaut de 'just build'
@@ -241,10 +244,11 @@ build-srv profiles: sync
         || { echo "Clé GPG absente sur {{remote}}:{{rdir}} (mkosi.gnupg/) : lancer 'just gpgkey srv'" >&2; exit 1; }
     [[ ",{{profiles}}," != *,dev,* ]] || ssh {{remote}} 'test -f {{rdir}}/{{tls}}/ca/ccbdos-dev-ca.crt' \
         || { echo "Profil dev : CA de dev absente sur {{remote}}:{{rdir}} : lancer 'just tls srv'" >&2; exit 1; }
+    [[ ",{{profiles}}," != *,usb,* || ",{{profiles}}," == *,desktop,* || ",{{profiles}}," == *,baremetal,* ]] \
+        || { echo "Profil usb : avec desktop ou baremetal uniquement" >&2; exit 1; }
     mkdir -p logs
     ssh {{remote}} 'cd {{rdir}} && rm -rf {{out}} && mkdir {{out}} && GNUPGHOME="$PWD/mkosi.gnupg" UPDATE_URL="{{update_url}}" UPDATE_KEYS=. mkosi --profile={{profiles}} -B -ff build' 2>&1 | tee "logs/{{stamp}}_build-srv.log"
 
-# L'image disque est ensuite décompressée pour just burn et just vm-usb
 # Télécharge le dernier build serveur : image, partitions et UKI (compressées par mkosi), SHA256SUMS et sa signature
 [group('build')]
 fetch:
@@ -256,35 +260,41 @@ fetch:
     # Marqueurs du build précédent : remplacés par ceux du serveur (lus par just deploy / deploy-test)
     rm -f {{out}}/update-url {{out}}/dev-build
     # Image disque (<image>_<v>_<arch>.*), extensions (<nom>/<nom>_<v>.raw.zst) et marqueurs, sans l'arbre core/
-    # Image brute exclue (recréée ci-dessous depuis le .raw.zst, plus petit à transférer)
+    # Images brutes exclues : just burn et just vm-usb décompressent l'image de la clé (.usb.raw.zst)
     rsync -a --info=progress2 --prune-empty-dirs --exclude='/core/' --exclude="/*_${v}_*.raw" \
         --include="*_${v}[._]*" --include='SHA256SUMS*' --include='/update-url' --include='/dev-build' \
         --include='*/' --exclude='*' \
         "{{remote}}:{{rdir}}/{{out}}/" {{out}}/
     echo "$v" > mkosi.version
-    # Image brute de mkosi burn (mkosi.postoutput), pointée par le lien <image>_<v>_<arch>
-    for z in {{out}}/*_"$v"_*.raw.zst; do
-        [[ "$z" == *.root-* ]] || zstd -d -q -f "$z" -o "${z%.zst}"
-    done
     ls -lsh {{out}}/
 
 # device : le disque entier (/dev/sdX), jamais une partition. Tout son contenu est effacé
-# Écrit le dernier build sur une clé USB (mkosi burn : GPT ajustée à la taille de la clé)
+# Écrit l'image de la clé du dernier build usb sur une clé USB (GPT ajustée à la taille de la clé)
 [group('build')]
-burn device: docker-image
+burn device: docker-image usb-raw
     #!/usr/bin/env bash
     set -euo pipefail
     [[ -b "{{device}}" ]] || { echo "{{device}} n'est pas un périphérique bloc" >&2; exit 1; }
     # Refuse un disque monté : une erreur de chemin ne doit pas effacer le poste
     [[ -z "$(lsblk -no MOUNTPOINTS "{{device}}" | tr -d '[:space:]')" ]] \
         || { echo "{{device}} (ou une de ses partitions) est monté : abandon" >&2; exit 1; }
-    img="{{out}}/CCBDos_$(cat mkosi.version 2>/dev/null || true)_x86-64.raw"
-    [[ -f "$img" ]] || { echo "Aucune image brute ($img) : lancer 'just build desktop' ou 'just fetch'" >&2; exit 1; }
+    img="{{out}}/CCBDos_$(cat mkosi.version 2>/dev/null || true)_x86-64.usb.raw"
     echo "Image : $img"
     echo "Clé   : {{device}} ($(lsblk -dno SIZE,MODEL "{{device}}"))"
     read -rp "Tout le contenu de {{device}} sera effacé. Continuer ? [o/N] " ok
     [[ "$ok" == o ]] || exit 1
-    {{docker}} -v /dev:/dev {{image}} burn "{{device}}"
+    {{docker}} -v /dev:/dev {{image}} box -- systemd-repart --no-pager --pretty=no --offline=yes --empty=force --dry-run=no --definitions=/ --copy-from="$img" "{{device}}"
+
+# Image de la clé décompressée : systemd-repart --copy-from ne lit pas le zstd
+# burn et vm-usb lancent la commande de mkosi burn dans mkosi box : mkosi burn lit l'historique du dernier
+# build local (.mkosi-private/history), pas celui récupéré par just fetch, et chercherait une autre image
+[private]
+usb-raw:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    img="{{out}}/CCBDos_$(cat mkosi.version 2>/dev/null || true)_x86-64.usb.raw"
+    [[ -f "$img.zst" ]] || { echo "Aucune image de clé ($img.zst) : lancer 'just build desktop,usb' ou 'just fetch'" >&2; exit 1; }
+    [[ -f "$img" ]] || zstd -d -q "$img.zst" -o "$img"
 
 # Génère docs/getting-started/image-contents.md (paquets de l'image et des bundles) depuis le dernier build du profil cible (refuse un build dev ou test)
 [group('build')]
@@ -322,6 +332,8 @@ build-docker profiles keys="." url=update_url: docker-image
         || { echo "Clé GPG absente ({{keys}}/mkosi.gnupg/) : lancer 'just gpgkey'" >&2; exit 1; }
     [[ ",{{profiles}}," != *,dev,* ]] || test -f {{tls}}/ca/ccbdos-dev-ca.crt \
         || { echo "Profil dev : CA de dev absente ({{tls}}/ca/) : lancer 'just tls'" >&2; exit 1; }
+    [[ ",{{profiles}}," != *,usb,* || ",{{profiles}}," == *,desktop,* || ",{{profiles}}," == *,baremetal,* ]] \
+        || { echo "Profil usb : avec desktop ou baremetal uniquement" >&2; exit 1; }
     mkdir -p logs
     docker run --rm -v "$PWD":/work --entrypoint rm {{image}} -rf {{out}}
     mkdir {{out}}
@@ -364,13 +376,16 @@ release-keys:
 
 # Build de publication d'une cible : clés release/, serveur du projet ; jamais de profil dev ni test
 [group('release')]
-release target:
+release target usb="":
     #!/usr/bin/env bash
     set -euo pipefail
     [[ " {{targets}} " == *" {{target}} "* ]] \
         || { echo "Cible '{{target}}' : une seule cible parmi {{targets}}, sans option" >&2; exit 1; }
+    [[ -z "{{usb}}" || "{{usb}}" == usb ]] || { echo "Deuxième argument : usb ou rien" >&2; exit 1; }
     test -f {{rel}}/mkosi.gnupg/import-pubring.pgp || { echo "Pas de clés de publication : lancer 'just release-keys'" >&2; exit 1; }
-    just build-docker {{target}} {{rel}} "{{release_url}}{{target}}/"
+    profiles={{target}}
+    [[ -z "{{usb}}" ]] || profiles+=,usb
+    just build-docker "$profiles" {{rel}} "{{release_url}}{{target}}/"
 
 # Publie le dernier build release d'une cible (compte ccbdos-release)
 [group('release')]
@@ -537,20 +552,19 @@ vm-ssh:
     exec ssh {{ssh_opt}} root@"$ip"
 
 # VM os-ccbdos-usb, distincte de celle de vm-create ; disque interne vierge (/dev/vda) pour systemd-sysinstall
-# VM démarrée sur une clé USB émulée (mkosi burn du dernier build sur un fichier)
+# VM démarrée sur une clé USB émulée (image de la clé du dernier build usb écrite sur un fichier)
 [group('vm')]
-vm-usb: docker-image
+vm-usb: docker-image usb-raw
     #!/usr/bin/env bash
     set -euo pipefail
-    img="{{out}}/CCBDos_$(cat mkosi.version 2>/dev/null || true)_x86-64.raw"
-    [[ -f "$img" ]] || { echo "Aucune image brute ($img) : lancer 'just build desktop' ou 'just fetch'" >&2; exit 1; }
     name={{vm_name}}-usb
     just vm-destroy "$name"
     mkdir -p {{vm_dir}}
     # Clé et disque interne : fichiers creux. systemd-repart écrit dans un fichier comme dans un disque
     truncate -s {{vm_usb}} {{vm_dir}}/$name.raw
     truncate -s {{vm_disk}} {{vm_dir}}/$name-disk.raw
-    {{docker}} -v {{vm_dir}}:/vm {{image}} burn /vm/$name.raw
+    img="{{out}}/CCBDos_$(cat mkosi.version 2>/dev/null || true)_x86-64.usb.raw"
+    {{docker}} -v {{vm_dir}}:/vm {{image}} box -- systemd-repart --no-pager --pretty=no --offline=yes --empty=force --dry-run=no --definitions=/ --copy-from="$img" /vm/$name.raw
     virt-install {{virsh_c}} \
         --import \
         --name "$name" \

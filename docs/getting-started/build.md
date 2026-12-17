@@ -94,16 +94,15 @@ just build srv   # sync + build on the server
 just fetch       # download the latest server image
 ```
 
-`just build srv` sends the working tree with `just sync` (without `.git` or ignored files), then builds in `~/ccbdos` on the server. `just fetch` downloads the compressed files into `mkosi.output/`, decompresses the disk image and updates the local `mkosi.version`.
+`just build srv` sends the working tree with `just sync` (without `.git` or ignored files), then builds in `~/ccbdos` on the server. `just fetch` downloads the compressed files into `mkosi.output/` and updates the local `mkosi.version`.
 
 Each build gets a new version (`mkosi.bump`, format `YY.MMDD.HHMMSS`), written to `mkosi.version`. The disk image is:
 
 ```text
 mkosi.output/CCBDos_<version>_x86-64.raw.zst
-mkosi.output/CCBDos_<version>_x86-64.raw
 ```
 
-The `.raw.zst` file is the one checked by `SHA256SUMS`. `mkosi.postoutput` decompresses it to `.raw` and points the `CCBDos_<version>_x86-64` link to it: `just burn` and `just vm-usb` read this raw image; `just vm-create` decompresses the `.raw.zst` itself. The update server gets the compressed files only.
+This workstation disk is the one checked by `SHA256SUMS`; `just vm-create` decompresses it. With the `usb` option, `mkosi.postoutput` also writes the installer drive image, `CCBDos_<version>_x86-64.usb.raw.zst`, which `just burn` and `just vm-usb` decompress and write with `systemd-repart --copy-from=` ([Installation](../installation/index.md)). The update server gets neither the drive image nor the raw files.
 
 The full build log is saved with a timestamp in `logs/`.
 
@@ -118,6 +117,7 @@ The image is built for one target, chosen with an mkosi profile in `mkosi.profil
 | `desktop` | target | administration workstation: kernel `linux-image-amd64`, GNOME desktop and GDM login screen, sound, wifi, media and sensor drivers |
 | `dev` | option | root shell without password, trust in the dev CA (never delivered, see [Options](#options)) |
 | `test` | option | autopkgtest bench, with `baremetal` only (never delivered, see [Options](#options)) |
+| `usb` | option | installer drive image, with `desktop` or `baremetal` (see [Options](#options)) |
 
 ```sh
 just build desktop          # local build of the desktop target
@@ -144,6 +144,11 @@ The `desktop` target has no user account: GDM shows its login screen, but nobody
 - `autopkgtest@hvc1.service`: root shell on the `hvc1` virtio console, used by autopkgtest;
 - account `test` with password `test` (`mkosi.postinst.chroot`), its `/home/test` created by `tmpfiles.d`;
 - packages needed by the tests: `apt`, `python3`, `cryptsetup-bin`, `tpm2-tools`.
+
+`usb` is in `mkosi.profiles/usb/` and builds the installer drive ([ADR-0017](../adr/0017-separate-workstation-installer-uki.md)):
+
+- `ccbdos-sysinstall`, the drop-in of `systemd-sysinstall.service` that runs it, `systemd-repart` and `dosfstools` in the root (`mkosi.installer/extra/`);
+- `mkosi.postoutput` runs `build-installer-image`: the drive UKI (`build-installer-uki` appends the profiles of `mkosi.installer/uki-profiles/` to the workstation UKI, then `sbsign`) and `CCBDos_<version>_x86-64.usb.raw.zst`.
 
 ### Network
 

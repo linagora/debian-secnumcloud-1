@@ -1,0 +1,9 @@
+#!/bin/bash
+# systemd-sysinstall avec l'UKI du poste, sans les profils live et install (ADR-0017).
+# Sans --kernel=, systemd-sysinstall installerait l'UKI en cours d'exécution, celle de la clé.
+# Options de systemd-sysinstall acceptées telles quelles.
+
+set -eu -o pipefail
+
+ukis=("$(bootctl --print-esp-path)"/EFI/CCBDos-station/*.efi)
+exec systemd-sysinstall --kernel="${ukis[0]}" "$@"
