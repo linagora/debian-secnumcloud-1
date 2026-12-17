@@ -1,18 +1,18 @@
-# Create a bundle
+# Create an extension
 
-This guide adds a bundle to the image, builds it, publishes it, enables it in a VM and tests it.
-[Extensions](../administration/extensions.md) explains how bundles work on the workstation (merge, signature
+This guide adds an extension to the image, builds it, publishes it, enables it in a VM and tests it.
+[Extensions](../administration/extensions.md) explains how extensions work on the workstation (merge, signature
 check, limits).
 
-The example is the `monitoring` bundle, in `mkosi.images/monitoring/` and `mkosi.images/monitoring-config/`.
+The example is the `monitoring` extension, in `mkosi.images/monitoring/` and `mkosi.images/monitoring-config/`.
 It installs `prometheus-node-exporter`, a service that publishes the metrics of the machine over HTTP on port
 9100.
 
-!!! warning "Test bundle"
-    `monitoring` exists to test the bundle mechanisms and to serve as this example. It is not meant for a
+!!! warning "Test extension"
+    `monitoring` exists to test the extension mechanisms and to serve as this example. It is not meant for a
     delivered workstation: the exporter listens on every interface by default.
 
-The example covers the usual cases of a package in a bundle:
+The example covers the usual cases of a package in an extension:
 
 | Case | In `monitoring` | Step |
 |---|---|---|
@@ -26,17 +26,18 @@ The example covers the usual cases of a package in a bundle:
 
 - Dev keys: `just dev-setup` ([Build and update servers](../getting-started/update-servers.md#first-time)).
 - A VM installed from a `cloudimg,dev` build with the local update server
-  ([Testing in a VM](../getting-started/vm.md)). Keep this VM: it receives the bundle by an update.
+  ([Testing in a VM](../getting-started/vm.md)). Keep this VM: it receives the extension by an update.
 
-## 1. Create the bundle
+## 1. Create the extension
 
-A bundle is a system extension (sysext): an image of `/usr` merged over the root. Create its directory and two
-files. `packages.conf` holds the packages, so that the confext of [step 4](#4-etc-files) installs the same ones.
+An extension is a sysext, an image of `/usr` merged over the root, with a confext when it has files in `/etc`
+([Extensions](../administration/extensions.md)). Start with the sysext: create its directory and two files.
+`packages.conf` holds the packages, so that the confext of [step 4](#4-etc-files) installs the same ones.
 
-The name of the directory is the name of the bundle everywhere: sysupdate feature, output files
-(`<bundle>_<version>.raw.zst`), directory on the update server. The suffix `-config` is reserved for the confext
-of a bundle ([step 4](#4-etc-files)). Every `just build` builds every bundle of `mkosi.images/`, with the disk
-image.
+The name of the directory is the name of the extension everywhere: sysupdate feature, output files
+(`<name>_<version>.raw.zst`), directory on the update server. The suffix `-config` is reserved for the confext
+of an extension ([step 4](#4-etc-files)). Every `just build` builds every extension of `mkosi.images/`, with
+the disk image.
 
 `mkosi.images/monitoring/mkosi.conf`:
 
@@ -57,8 +58,8 @@ Packages=
         prometheus-node-exporter
 ```
 
-`extension.conf` does the rest: the bundle is built on core, keeps only the files that core does not have, and
-is signed with the verity key of the root. `finalize-sysupdate` generates the sysupdate transfers of the bundle
+`extension.conf` does the rest: the extension is built on core, keeps only the files that core does not have, and
+is signed with the verity key of the root. `finalize-sysupdate` generates the sysupdate transfers of the extension
 from `mkosi.images/*/mkosi.conf`, so nothing needs to be declared elsewhere.
 
 ## 2. Build and read the errors
@@ -67,7 +68,7 @@ from `mkosi.images/*/mkosi.conf`, so nothing needs to be declared elsewhere.
 just build cloudimg,dev
 ```
 
-`finalize-extension-etc` checks what the packages of the bundle write to `/etc`, users included. A sysext keeps
+`finalize-extension-etc` checks what the packages of the extension write to `/etc`, users included. A sysext keeps
 `/usr` only, so these files are lost on the workstation. The build fails and lists each file. For `monitoring`:
 
 ```text
@@ -92,7 +93,7 @@ The fix depends on the kind of file:
 | Error | Fix | Step |
 |---|---|---|
 | `/etc/passwd`, `/etc/group` | `generate-userdb` in `mkosi.postinst` | [3](#3-system-users) |
-| file that an administrator changes | `C!` line in `01-var-etc-<bundle>.conf`, confext | [4](#4-etc-files) |
+| file that an administrator changes | `C!` line in `01-var-etc-<name>.conf`, confext | [4](#4-etc-files) |
 | file the workstation does not need | line in `etc-drop.conf`, with the reason | [4](#4-etc-files) |
 | `systemd/system/*.wants/` | `Upholds=` drop-in, and a line in `etc-drop.conf` | [6](#6-services) |
 
@@ -117,14 +118,14 @@ generate-userdb
 ```
 
 The package creates its user at build time, with an ID that core does not use. This ID can change between
-builds, when core or the packages of the bundle change. Files in `/var` are kept across updates and store the
+builds, when core or the packages of the extension change. Files in `/var` are kept across updates and store the
 numeric ID of their owner, so after such a change they would belong to an unknown ID. Fix the ID when the user
-owns files in `/var`, as `prometheus` owns `/var/lib/prometheus`, and pick one that core and the other bundles
+owns files in `/var`, as `prometheus` owns `/var/lib/prometheus`, and pick one that core and the other extensions
 do not use. To list the IDs in use, on the host after a build:
 
 ```sh
 cut -d: -f1,3 mkosi.output/core/etc/passwd mkosi.output/core/etc/group   # users and groups of core
-grep -h 'userdb: created' logs/<date>_build-docker.log                   # users and groups of the bundles
+grep -h 'userdb: created' logs/<date>_build-docker.log                   # users and groups of the extensions
 ```
 
 The build prints the records:
@@ -136,8 +137,10 @@ userdb: created prometheus.group (gid=900)
 
 ## 4. `/etc` files
 
-`/etc` stays read-only with a bundle. For each `/etc` file reported in [step 2](#2-build-and-read-the-errors),
+`/etc` stays read-only with an extension. For each `/etc` file reported in [step 2](#2-build-and-read-the-errors),
 decide whether the administrator changes it (redirect it) or the workstation does not need it (drop it).
+Before redirecting a file, check whether the application can do without it: an option or an environment
+variable in a drop-in under `usr/lib/systemd/system/<unit>.d/`, or its state in `StateDirectory=`.
 
 ### Redirect a file the administrator changes
 
@@ -169,7 +172,7 @@ ExtraTrees=%D/mkosi.images/monitoring/mkosi.extra
 ```
 
 `ExtraTrees=` gives the confext the `01-var-etc-monitoring.conf` file, which lists the links to create.
-The name `<bundle>-config` is required: `finalize-sysupdate` puts the confext in the feature of the bundle, so
+The name `<name>-config` is required: `finalize-sysupdate` puts the confext in the feature of the extension, so
 `enable-feature monitoring` downloads both `monitoring` and `monitoring-config`.
 
 The build then prints the redirection:
@@ -178,10 +181,13 @@ The build then prints the redirection:
 finalize-extension-etc : /etc/default/prometheus-node-exporter -> /var/etc/default/prometheus-node-exporter
 ```
 
+At boot, `systemd-tmpfiles` copies the default contents to `/var/etc/<entry>` if it is missing. The copy is
+owned by root: a service running as another user needs a `z /var/etc/<entry>` line that sets the owner.
+
 ### Drop a file the workstation does not need
 
 List it in `mkosi.images/monitoring/etc-drop.conf`, one path relative to `/etc` per line, with the reason in a
-comment:
+comment. A directory covers its contents.
 
 ```text
 # SysV script and links: the workstation boots with systemd, which reads the unit in /usr
@@ -204,7 +210,7 @@ For `rc?.d/` and `init.d/`, the error suggests a `C!` line: drop them instead.
 d /var/lib/prometheus/node-exporter 0755 prometheus prometheus
 ```
 
-`systemd-tmpfiles-setup.service` runs after the merge of the bundle, so the user `prometheus` exists. A `d` line
+`systemd-tmpfiles-setup.service` runs after the merge of the extension, so the user `prometheus` exists. A `d` line
 also fixes the owner of an existing directory, for example after an ID change ([step 3](#3-system-users)).
 
 For a directory that only the service uses, `StateDirectory=` in a drop-in of the unit is enough: systemd creates
@@ -212,7 +218,7 @@ the directory, owned by the user of the unit, when the service starts.
 
 ## 6. Services
 
-A bundle is merged after systemd has chosen the units to start at boot. `.wants/` links of a bundle are not
+An extension is merged after systemd has chosen the units to start at boot. `.wants/` links of an extension are not
 read, and the unit stays `inactive (dead)`. Start it with an `Upholds=` drop-in on a target, in
 `mkosi.images/monitoring/mkosi.extra/usr/lib/systemd/system/multi-user.target.d/10-monitoring-sysext.conf`:
 
@@ -222,7 +228,7 @@ Upholds=prometheus-node-exporter.service
 ```
 
 `finalize-extension-release` sees the drop-in and adds `EXTENSION_RELOAD_MANAGER=1` to the
-`extension-release` file of the bundle: systemd reloads its units after the merge, then starts the service.
+`extension-release` file of the extension: systemd reloads its units after the merge, then starts the service.
 The build prints:
 
 ```text
@@ -252,7 +258,7 @@ cd -
 
 ## 8. Publish
 
-The bundle is published with the root, from the same `mkosi.output/`:
+The extension is published with the root, from the same `mkosi.output/`:
 
 - local update server: `just serve-updates`, left running;
 - VPS: `just deploy-test`, from a build made with `CCBD_UPDATE_SERVER=vps`.
@@ -262,8 +268,8 @@ The server URL is written into the image at build time: a VM installed from a `l
 
 ## 9. Enable in the VM
 
-Run these commands as root in the VM. The VM runs a root built before the bundle existed, and the transfers of
-the bundle come with the new root: update the root first.
+Run these commands as root in the VM. The VM runs a root built before the extension existed, and the transfers of
+the extension come with the new root: update the root first.
 
 ```sh
 /usr/lib/systemd/systemd-sysupdate update
@@ -280,7 +286,7 @@ ENABLED SUGGESTED FEATURE    DESCRIPTION       DOCUMENTATION
 ✗       ✗         devel      Bundle devel      -
 ```
 
-A feature is disabled by default: the update does not download the bundle. Enable it:
+A feature is disabled by default: the update does not download the extension. Enable it:
 
 ```sh
 /usr/lib/systemd/systemd-sysupdate enable-feature monitoring
@@ -309,22 +315,22 @@ systemctl restart prometheus-node-exporter
 ss -ltn | grep 9100                             # 127.0.0.1:9100
 ```
 
-From then on, each `systemd-sysupdate update` downloads the root and the bundle at the same version.
+From then on, each `systemd-sysupdate update` downloads the root and the extension at the same version.
 
-To disable the bundle, follow [Disable a bundle](../administration/extensions.md#disable-a-bundle). The
-files in `/var` (`/var/etc/default/prometheus-node-exporter`, `/var/lib/prometheus`) are kept and used again
-when the bundle is enabled again.
+To disable the extension, follow [Disable an extension](../administration/extensions.md#disable-an-extension).
+The files in `/var` (`/var/etc/default/prometheus-node-exporter`, `/var/lib/prometheus`) are kept and used again
+when the extension is enabled again.
 
 ## 10. Add a test
 
-Add a script in `debian/tests/` and its name to the line of `debian/tests/control` that lists the bundle tests
-(`Restrictions: needs-root, isolation-machine, allow-stderr`). [Tests](tests.md#adding-a-test) gives the
-conventions. A bundle test:
+Add a script in `debian/tests/` and its name to the line of `debian/tests/control` that lists the extension
+tests (`Restrictions: needs-root, isolation-machine, allow-stderr`). [Tests](tests.md#adding-a-test) gives the
+conventions. An extension test:
 
-1. checks that the system does not have the bundle yet;
+1. checks that the system does not have the extension yet;
 2. merges the images of the build, shared with the test VM in `/run/ccbd/current/` (`share current`);
-3. applies the `tmpfiles.d` lines of the bundle, which `systemd-tmpfiles-setup` reads at boot only;
-4. checks each case, then removes the bundle in a `trap`.
+3. applies the `tmpfiles.d` lines of the extension, which `systemd-tmpfiles-setup` reads at boot only;
+4. checks each case, then removes the extension in a `trap`.
 
 `debian/tests/bundle-monitoring`, shortened:
 
@@ -352,17 +358,17 @@ just test
 
 ## Checklist
 
-- [ ] `mkosi.images/<bundle>/mkosi.conf` (`Format=sysext`) and `packages.conf`.
-- [ ] Each user of the bundle has a userdb record (`mkosi.postinst`, `generate-userdb`); fixed ID if it owns
+- [ ] `mkosi.images/<name>/mkosi.conf` (`Format=sysext`) and `packages.conf`.
+- [ ] Each user of the extension has a userdb record (`mkosi.postinst`, `generate-userdb`); fixed ID if it owns
       persistent files.
-- [ ] Each `/etc` file is redirected (`01-var-etc-<bundle>.conf` and confext `<bundle>-config`) or dropped
+- [ ] Each `/etc` file is redirected (`01-var-etc-<name>.conf` and confext `<name>-config`) or dropped
       with its reason (`etc-drop.conf`).
 - [ ] Each directory in `/var` is created by a `tmpfiles.d` line or `StateDirectory=`.
 - [ ] Each service starts through `Upholds=`, not a `.wants/` link.
 - [ ] The build passes, `SHA256SUMS` and its signature check.
 - [ ] In the VM: enabled, merged, service active; then disabled.
 - [ ] A test in `debian/tests/`, listed in `control`, passes with `just test`.
-- [ ] The bundle is in the table of [Extensions](../administration/extensions.md) and in
+- [ ] The extension is in the table of [Extensions](../administration/extensions.md) and in
       [Image contents](../getting-started/image-contents.md) (`just packages`).
 
 ## Common errors
@@ -371,6 +377,6 @@ just test
 |---|---|---|
 | `ERREUR : /etc/passwd : '<user>' ... sans fiche userdb` | no `mkosi.postinst` running `generate-userdb` | [step 3](#3-system-users) |
 | `ERREUR : /etc/<file> ... serait perdu` | file neither redirected nor dropped | [step 4](#4-etc-files) |
-| feature missing from `systemd-sysupdate features` | the VM runs a root built before the bundle | update the root and reboot first |
+| feature missing from `systemd-sysupdate features` | the VM runs a root built before the extension | update the root and reboot first |
 | service `inactive (dead)` after reboot | `.wants/` link instead of `Upholds=` | [step 6](#6-services) |
 | `/var/lib/<x>` missing or owned by a numeric ID with no user name | directory in `/var` not recreated | [step 5](#5-directories-in-var) |

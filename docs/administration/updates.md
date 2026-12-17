@@ -39,7 +39,7 @@ Test: `rsync ccbdos-release:` lists the `images/` directory of the server, witho
 
 ```sh
 just release cloudimg      # build signed by the release keys, pointing to the project server
-just deploy cloudimg       # publish root, verity, signature, UKI and bundles (account ccbdos-release)
+just deploy cloudimg       # publish root, verity, signature, UKI and extensions (account ccbdos-release)
 ```
 
 `just deploy` refuses a `dev` build, a build of another target and a `SHA256SUMS` not signed by the release key.
