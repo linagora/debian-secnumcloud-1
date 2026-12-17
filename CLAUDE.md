@@ -25,6 +25,7 @@ Documentation site: <https://linagora.github.io/debian-secnumcloud-1/>, built fr
 | `mkosi.images/core/mkosi.extra/etc/fstab` | `/var` and `/root` mounts (ADR-0013); the kernel command line mounts nothing |
 | `mkosi.finalize`, `mkosi.sandbox/usr/bin/` | build-time scripts run on the final tree (`/etc` redirections, update server URL and public key) |
 | `mkosi.postoutput` | after the build: `SHA256SUMS` and `SHA256SUMS.gpg` laid out for sysupdate; `dev-build` and `update-url` read by `just deploy`; `usb` option: installer drive image `.usb.raw.zst` (`build-installer-image`, ADR-0017) |
+| `ccbdos-bundles/` | C sources (meson, GTK 4, libadwaita) of the Bundles application of the `desktop` target, compiled by `mkosi.profiles/desktop/build-bundles-app.chroot` |
 | `Justfile` | every build, VM and cleanup command; its header documents them |
 | `scripts/package-inventory` | `just packages`: generates `docs/getting-started/image-contents.md` from the `*.dpkg-status` files of the last build |
 | `env/Dockerfile` | local build container |
