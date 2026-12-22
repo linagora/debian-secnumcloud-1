@@ -42,6 +42,8 @@ These entries ignore `/etc/fstab` and the crypttab of the initrd, keep `/var` in
 
 On a `desktop` drive, choose `Install CCBDos (graphical)`. GDM opens the `gnome-initial-setup` session, where gnome-setup asks for the language, the keyboard and the target disk, then confirms before erasing it. It calls `systemd-sysinstall` through its Varlink API with the `standard` scheme and the workstation UKI of the drive ESP ([ADR-0018](../adr/0018-graphical-installer-gnome-setup.md)). The recovery key and the homed account come at the first boot.
 
+The last page asks to remove the USB drive. `Restart` stays disabled while the disk that holds the running root is present in `/sys/block/`, so the computer cannot restart on the drive. The page finds that disk when it is built, from the dm-verity device of `/` and its underlying partition. In a VM, `just vm-usb-eject` removes the drive (see [Text installer](#text-installer)).
+
 gnome-setup is a fork kept in the `gnome-setup-ccbdos` branch of this repository. It is shipped as the Debian package `ccbdos-gnome-setup`, published on the project server. The image build does not compile it: `mkosi.installer/gnome-setup/mkosi.prepare` downloads the package pinned by its `deb=` and `sha256=` lines, checks the checksum and installs it with `dpkg`. Each branch carries its own pin, so it always builds the same gnome-setup.
 
 ### Publish a new gnome-setup
