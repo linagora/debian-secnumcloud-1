@@ -1,0 +1,17 @@
+// Gestion des bundles depuis ccbdos-bundles (ADR-0021).
+// Un utilisateur local, avec une session active, démarre les unités d'ajout et de retrait d'un
+// bundle après avoir saisi son propre mot de passe. Toute autre unité garde la règle par défaut.
+polkit.addRule(function(action, subject) {
+    if (action.id != "org.freedesktop.systemd1.manage-units")
+        return polkit.Result.NOT_HANDLED;
+    if (!subject.local || !subject.active)
+        return polkit.Result.NOT_HANDLED;
+    if (action.lookup("verb") != "start")
+        return polkit.Result.NOT_HANDLED;
+
+    var unit = action.lookup("unit");
+    if (unit && /^ccbdos-bundle-(enable|disable)@[a-z0-9][a-z0-9-]*\.service$/.test(unit))
+        return polkit.Result.AUTH_SELF;
+
+    return polkit.Result.NOT_HANDLED;
+});
