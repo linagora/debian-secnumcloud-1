@@ -9,8 +9,8 @@ template $SetupRecoveryKeyPage : $SetupBasePage {
   can-pop: false;
 
   child: Adw.StatusPage {
-    title: _("Back Up Recovery Key");
-    description: _("Write down or save this secret recovery key to a secure location, such as on paper in your safe or in a password manager.");
+    title: _("Back Up Recovery Keys");
+    description: _("Write down or save these secret keys to a secure location, such as on paper in your safe or in a password manager. Each one opens its volume if the security chip (TPM) refuses. They are shown only once.");
 
     icon-name: "recovery-key-symbolic";
 
@@ -18,33 +18,17 @@ template $SetupRecoveryKeyPage : $SetupBasePage {
       spacing: 12;
       orientation: vertical;
 
-      Gtk.Box {
-            spacing: 12;
-            Gtk.Label recovery_key_label {
-                selectable: true;
-                wrap: true;
-                lines: 2;
-                accessibility {
-                    label: _("Recovery Key");
-                }
-                styles ["monospace"]
+      Gtk.ListBox keys_list {
+            selection-mode: none;
+            accessibility {
+                label: _("Recovery Keys");
             }
-            Gtk.Button qr_code_dialog_btn {
-                    hexpand: true;
-                    sensitive: false;
-                    halign: end;
-                    icon-name: "qr-code-symbolic";
-                    clicked => $show_qr_code_dialog() swapped;
-                    accessibility {
-                        label: _("Show QR Code for Recovery Key");
-                    }
-                    styles [ "flat" ]
-                }
-            styles [ "card" ]
-          }
+            styles [ "boxed-list" ]
+      }
 
       Gtk.CheckButton confirm_btn {
-            label: _("I backed up my recovery key");
+            label: _("I backed up the recovery keys");
+            sensitive: false;
       }
 
       Gtk.Button done_btn {

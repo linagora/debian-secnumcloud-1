@@ -8,7 +8,7 @@ mod sysinstall;
 mod systemd_manager;
 mod timedated;
 
-pub use crypt_enroll::{has_tpm2, installed_luks_node, CryptEnroll};
+pub use crypt_enroll::{has_tpm2, installed_luks_node, recovery_keys_from_unit, CryptEnroll};
 pub use homectl::{create_account, start_unit, valid_user_name, NewAccount};
 pub use localed::LocaledProxy;
 pub use shutdown::Shutdown;

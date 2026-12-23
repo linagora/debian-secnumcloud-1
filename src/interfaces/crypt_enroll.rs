@@ -35,6 +35,28 @@ pub fn installed_luks_node() -> String {
         .unwrap_or_else(|| "/dev/disk/by-label/root".to_string())
 }
 
+/// CCBDos: written by `ccbdos-recovery-keys@.service` (`[page:installer] post-install-unit=`), one
+/// `<volume> <key>` line per volume. In memory, readable by the session user only.
+const RECOVERY_KEYS_PATH: &str = "/run/ccbdos/recovery-keys";
+
+/// CCBDos: the recovery keys enrolled by the post-install unit, as (mount point, key).
+/// `None` when no unit wrote them: the page then enrolls one itself.
+pub fn recovery_keys_from_unit() -> Option<Vec<(String, String)>> {
+    let content = match std::fs::read_to_string(RECOVERY_KEYS_PATH) {
+        Ok(content) => content,
+        Err(error) => {
+            info!("No recovery keys in {RECOVERY_KEYS_PATH}: {error}");
+            return None;
+        }
+    };
+    let keys: Vec<_> = content
+        .lines()
+        .filter_map(|line| line.split_once(' '))
+        .map(|(volume, key)| (format!("/{volume}"), key.trim().to_string()))
+        .collect();
+    (!keys.is_empty()).then_some(keys)
+}
+
 #[derive(Debug)]
 pub struct CryptEnroll {}
 

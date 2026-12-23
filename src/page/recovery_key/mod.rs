@@ -5,7 +5,7 @@ mod qr_code;
 use adw::subclass::prelude::*;
 
 use gtk::glib;
-use gtk::prelude::WidgetExt;
+use gtk::prelude::*;
 use log::warn;
 
 use crate::osinfo::OsInfoCallbacks;
@@ -27,24 +27,23 @@ mod imp {
     use super::*;
 
     use crate::interfaces::CryptEnroll;
-    use adw::prelude::AdwDialogExt;
-    use glib::prelude::StaticType;
+    use adw::prelude::*;
+    use gettextrs::gettext;
     use std::cell::OnceCell;
 
     #[derive(Debug, Default, gtk::CompositeTemplate)]
     #[template(file = "src/page/recovery_key/recovery_key_page.blp")]
     pub struct RecoveryKeyPage {
         #[template_child]
-        recovery_key_label: TemplateChild<gtk::Label>,
+        keys_list: TemplateChild<gtk::ListBox>,
+        #[template_child]
+        confirm_btn: TemplateChild<gtk::CheckButton>,
         #[template_child]
         done_btn: TemplateChild<gtk::Button>,
-        #[template_child]
-        qr_code_dialog_btn: TemplateChild<gtk::Button>,
         #[template_child]
         qr_code_dialog: TemplateChild<adw::Dialog>,
         #[template_child]
         qr_code_picture: TemplateChild<gtk::Picture>,
-        recovery_key: OnceCell<String>,
         interface: OnceCell<CryptEnroll>,
     }
 
@@ -98,6 +97,15 @@ mod imp {
                 glib::timeout_future(std::time::Duration::from_millis(500)).await;
             }
 
+            // CCBDos: one key per volume (/var and /home), enrolled by the post-install unit
+            if let Some(keys) = crate::interfaces::recovery_keys_from_unit() {
+                for (volume, key) in &keys {
+                    self.add_key(volume, key);
+                }
+                self.confirm_btn.set_sensitive(true);
+                return;
+            }
+
             let node = crate::interfaces::installed_luks_node();
             log::info!("Enrolling a recovery key on {node}");
             let recovery_key = match interface.enroll_recovery_key(&node, None).await {
@@ -112,19 +120,41 @@ mod imp {
                 }
             };
 
-            self.recovery_key_label.set_label(&recovery_key);
-            self.recovery_key.set(recovery_key).unwrap();
-            self.qr_code_dialog_btn.set_sensitive(true);
+            self.add_key(&gettext("Recovery Key"), &recovery_key);
+            self.confirm_btn.set_sensitive(true);
         }
 
-        #[template_callback]
-        fn show_qr_code_dialog(&self) {
-            let color = self.obj().color();
-            let paintable = qr_code::QRCodePaintable::new(
-                // The dialog is never created when we don't have a recovery key
-                self.recovery_key.get().unwrap(),
-                color,
-            );
+        /// A row with the name of the volume, its recovery key and a button for the QR code.
+        fn add_key(&self, volume: &str, key: &str) {
+            let row = adw::ActionRow::builder()
+                .title(volume)
+                .subtitle(key)
+                .subtitle_selectable(true)
+                .use_markup(false)
+                .activatable(false)
+                .build();
+            row.add_css_class("property");
+            row.add_css_class("monospace");
+
+            let button = gtk::Button::builder()
+                .icon_name("qr-code-symbolic")
+                .tooltip_text(gettext("Show QR Code for Recovery Key"))
+                .valign(gtk::Align::Center)
+                .build();
+            button.add_css_class("flat");
+            let key = key.to_string();
+            button.connect_clicked(glib::clone!(
+                #[weak(rename_to = this)]
+                self,
+                move |_| this.show_qr_code_dialog(&key)
+            ));
+            row.add_suffix(&button);
+
+            self.keys_list.append(&row);
+        }
+
+        fn show_qr_code_dialog(&self, key: &str) {
+            let paintable = qr_code::QRCodePaintable::new(key, self.obj().color());
             self.qr_code_picture.set_paintable(Some(&paintable));
             self.qr_code_dialog.present(Some(&*self.obj()));
         }

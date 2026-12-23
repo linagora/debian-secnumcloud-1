@@ -69,3 +69,17 @@ polkit.addRule(function(action, subject) {
 
     return isFirstBoot() ? polkit.Result.YES : undefined;
 });
+
+// CCBDos: the installer starts ccbdos-recovery-keys@<disk>.service, which enrolls the recovery keys as root:
+// systemd-cryptenroll refuses unprivileged Varlink clients.
+polkit.addRule(function(action, subject) {
+    if (action.id != "org.freedesktop.systemd1.manage-units" ||
+        action.lookup("verb") != "start" ||
+        !/^ccbdos-recovery-keys@[^\/]+\.service$/.test(action.lookup("unit")))
+        return undefined;
+
+    if (subject.user != LIVE_USER || subject.active == false || subject.local == false)
+        return undefined;
+
+    return isLiveSession() ? polkit.Result.YES : undefined;
+});
