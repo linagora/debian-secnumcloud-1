@@ -1,8 +1,8 @@
 # 2026-12-17: Language and keyboard in the graphical installer
 
 - **Author**: Baptiste Sibellas
-- **Related issue**: #101
-- **Outcome**: Partially works
+- **Related issue**: #130
+- **Outcome**: Works
 
 ## Goal
 
@@ -38,9 +38,30 @@ The gnome-setup pages stay in English.
    shipped. The first boot pages ask again, which hides it in the graphical flow.
 4. `po/LINGUAS` of gnome-setup is empty: it has no translation.
 
+## Solution
+
+The Debian policy stays in the image. Three changes in the gnome-setup package (`0.1.0+git20261223.66001fb`):
+
+- `/usr/share/dbus-1/system.d/org.gnome.Setup.locale1.conf` allows `SetLocale` and `SetX11Keyboard` for the
+  `gnome-initial-setup` account only. In D-Bus, a policy for a user takes precedence over the default one.
+- `gnome-setup.service` calls `ReloadConfig` on the bus before it starts gnome-setup. GDM creates the
+  `gnome-initial-setup` account when the session opens, after the bus has read its configuration, and the bus ignores
+  a policy whose user does not exist.
+- The keyboard page also writes the layout to `org.gnome.desktop.input-sources`, the GNOME setting of the running
+  session.
+
+Tested on 2026-12-23 with `just build desktop,dev,usb` and `just vm-usb`, French chosen at the first boot:
+
+| Installer | First boot pages, keyboard typed | Installed system |
+|---|---|---|
+| French, `fr` keyboard | `fr` | French, `fr` keyboard |
+| English, `us` keyboard | `fr` | French, `fr` keyboard |
+
+From the session of the created account, `SetLocale` called with `busctl` returns `Access denied`, and `localectl`
+shows no change.
+
 ## Next steps
 
-- Image: remove the Debian policy, so that `localed` writes to `/var/etc`.
-- gnome-setup fork: apply the chosen layout to the running session.
-- Decide whether the installer choices must reach the installed system before the first boot pages.
-- Translations of gnome-setup.
+- Translations of gnome-setup: #131.
+- The installer choices do not reach the installed system. The first boot pages ask again
+  ([ADR-0020](../adr/0020-first-boot-account-gnome-setup.md)).
