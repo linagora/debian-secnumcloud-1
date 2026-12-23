@@ -8,7 +8,7 @@
 # supprimés : une sysext ne porte que /usr. Ceux de /var restent (hors de la partition racine). build-installer-image
 # en fait une image signée, posée sur la clé.
 #
-# La sysext ajoute aussi mkosi.installer/setup-sysext/extra et une copie de 00-esp.conf de chaque schéma
+# La sysext ajoute aussi mkosi.installer/setup-sysext/extra et une copie de 00-esp.conf de repart.sysinstall.d
 # d'installation, avec un CopyFiles= qui pose la sysext dans /loader/extensions/ de l'ESP du poste installé
 # (systemd-sysinstall crée l'ESP ; /var est créé au premier démarrage).
 
@@ -25,8 +25,8 @@ SRC = os.environ["SRCDIR"]
 TREE = os.path.join(os.environ["OUTPUTDIR"], f"{NAME}.tree")
 DB_REL = "usr/lib/sysimage/dpkg"
 
-# Schémas d'installation (pages.conf de gnome-setup, systemd-sysinstall) : leur 00-esp.conf reçoit la sysext
-SCHEMES = ["usr/lib/repart.sysinstall.d", "usr/lib/ccbdos/repart/home-separe"]
+# Définitions de l'installation (pages.conf de gnome-setup, systemd-sysinstall) : 00-esp.conf reçoit la sysext
+ESP_CONF = "usr/lib/repart.sysinstall.d/00-esp.conf"
 ESP_COPY = f"""
 # Sysext {NAME} (ADR-0019) : chargée par systemd-stub au premier démarrage du poste, retirée par
 # ccbdos-firstboot-done.service. Écrite par mcopy (mtools, dans la sysext). Source : la copie que
@@ -188,13 +188,12 @@ def main():
     # Fichiers propres à la sysext
     subprocess.run(["cp", "-a", "--no-target-directory", os.path.join(SRC, "mkosi.installer/setup-sysext/extra"),
                     TREE], check=True)
-    for scheme in SCHEMES:
-        dst = os.path.join(TREE, scheme, "00-esp.conf")
-        os.makedirs(os.path.dirname(dst), exist_ok=True)
-        with open(os.path.join(ROOT, scheme, "00-esp.conf")) as f:
-            conf = f.read()
-        with open(dst, "w") as f:
-            f.write(conf + ESP_COPY)
+    dst = os.path.join(TREE, ESP_CONF)
+    os.makedirs(os.path.dirname(dst), exist_ok=True)
+    with open(os.path.join(ROOT, ESP_CONF)) as f:
+        conf = f.read()
+    with open(dst, "w") as f:
+        f.write(conf + ESP_COPY)
 
     # extension-release : même ID que la racine ; SYSEXT_SCOPE=system, l'initrd ne la fusionne pas ;
     # rechargement de PID 1 : les drop-ins de la sysext (systemd-homed-firstboot) s'appliquent dès ce démarrage

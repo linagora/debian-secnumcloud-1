@@ -4,6 +4,7 @@
 - **Date**: 2026-12-11
 - **Deciders**: Baptiste Sibellas
 - **Related issue**: #101
+- **Amended by**: [ADR-0022](0022-single-partition-scheme.md) (no choice of partition scheme in the installer)
 
 ## Context
 

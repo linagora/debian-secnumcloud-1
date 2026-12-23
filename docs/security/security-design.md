@@ -74,9 +74,9 @@ The boundary is the signature: what the firmware, `systemd-boot` and systemd acc
 | 8 | Signed extensions, IPE | Local attacker running or installing code | Planned (EXT-01, SEC-03) |
 
 - `/var` is a LUKS2 volume. The initrd opens it with the TPM2 (`/etc/crypttab` of the initrd) and mounts it (`x-initrd.mount` entry in the `/etc/fstab` of the root, [ADR-0013](../adr/0013-var-mount-in-fstab.md)), so the links to `/var/etc` work from the very start of the system.
-- `/root` is a bind mount of `/var/roothome`. `/home` is a bind mount of `/var/home`, or a dedicated partition with the separate home scheme (see [Partition schemes](../installation/partition-schemes.md)).
+- `/root` is a bind mount of `/var/roothome`. `/home` is a dedicated LUKS2 partition, never in `/var` (see [Partitions](../installation/partition-schemes.md)).
 - The system journal is persistent and limited to 1 GB.
-- The partition is declared with `FactoryReset=yes`. A factory reset erases it and recreates it empty at the next boot, which brings the machine back to the state of the image.
+- `/var` and `/home` are declared with `FactoryReset=yes`. A factory reset erases them and recreates them empty, which brings the machine back to the state of the image.
 
 ### Boot chain
 
@@ -124,9 +124,10 @@ flowchart TD
 | `root` | 3 GB | The operating system (ext4) | Read-only, verified by dm-verity |
 | `root-verity` | 128 MB | dm-verity hash tree of `root` | Used for verification |
 | `root-verity-sig` | Small | Signature of the root hash | Signed with the project key |
-| `var` | Rest of the disk (at least 1 GB) | Machine state: `/var`, `/home`, `/root`, mutable `/etc` entries | Writable, LUKS2 sealed to the TPM2 |
+| `var` | One third of the free space (at least 1 GB) | Machine state: `/var`, `/root`, mutable `/etc` entries | Writable, LUKS2 sealed to the TPM2 |
+| `home` | Two thirds of the free space (at least 1 GB) | Homes of the accounts | Writable, LUKS2 sealed to the TPM2 |
 
-The first four partitions are produced by the build (`mkosi.repart/`). `systemd-repart` creates `var` on the target disk at first boot (`usr/lib/repart.d/40-var.conf`). The root size is fixed to leave room for a second root slot (A/B updates).
+The first four partitions are produced by the build (`mkosi.repart/`). `systemd-repart` creates `var` and `home` on the target disk at first boot (`40-var.conf` and `50-home.conf` in `usr/lib/repart.d/`). The root size is fixed to leave room for a second root slot (A/B updates).
 
 ### Data at rest
 
@@ -137,7 +138,7 @@ The first four partitions are produced by the build (`mkosi.repart/`). `systemd-
 | ESP | No | Read by the firmware; the UKI it holds is signed |
 | Root A and B, verity, signature | No: public image, no secret | Checked by dm-verity |
 | `/var` | LUKS2 | TPM2 in the initrd, without input; recovery key as fallback |
-| `/home` (`home-separe` scheme) | LUKS2 | Same as `/var` |
+| `/home` | LUKS2 | TPM2, without input; recovery key as fallback |
 | Home of each account | LUKS2 image managed by `systemd-homed` | User credentials at login (password, then YubiKey) |
 
 The root is not encrypted, unlike the wording of section 3.3 of the specification: its content is public, and `systemd-sysupdate` cannot write to an encrypted slot. The TPM2 releases the key only if PCR 7 (Secure Boot state and keys) is unchanged and PCR 11 (the UKI) carries a signature by the project key, see [ADR-0009](../adr/0009-tpm2-pcr-policy.md).

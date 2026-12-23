@@ -19,15 +19,15 @@ machine, `bootctl list` shows the entries and `bootctl set-oneshot <id>` selects
 ## Factory reset
 
 !!! warning
-    A factory reset erases `/var`: users, `/home`, `/root`, logs, the machine ID and every file
+    A factory reset erases `/var` and `/home`: users and their files, `/root`, logs, the machine ID and every file
     redirected from `/etc` to `/var/etc`. There is no confirmation.
 
 `systemd.factory_reset=1` makes `systemd-repart` in the initrd delete and recreate the partitions marked
-`FactoryReset=yes`. Only `/var` is marked (`usr/lib/repart.d/40-var.conf`). The ESP and the two root
+`FactoryReset=yes`. `/var` and `/home` are marked (`40-var.conf` and `50-home.conf` in `usr/lib/repart.d/`). The ESP and the two root
 slots are kept, so the machine stays on the version it booted.
 
 The entry also sets `rd.systemd.unit=ccbdos-factory-reset.target`: this boot stays in the initrd. It mounts
-the root, recreates `/var`, marks the reset as complete and reboots. It never mounts `/var`: the mount of
+the root, recreates `/var` and `/home`, marks the reset as complete and reboots. It never mounts `/var`: the mount of
 the old partition would be cancelled when `systemd-repart` deletes it, and the boot would end in
 emergency mode. The next boot uses the normal entry. The new `/var` holds a machine ID set to
 `uninitialized`, so this boot is a first boot: `systemd-firstboot` runs again, or reads its credentials

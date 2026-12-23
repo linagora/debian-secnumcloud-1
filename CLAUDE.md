@@ -17,8 +17,8 @@ Documentation site: <https://linagora.github.io/debian-secnumcloud-1/>, built fr
 | `mkosi.images/core/mkosi.profiles/`, `mkosi.profiles/` | mkosi profiles (`cloudimg`, `baremetal`, `desktop`, `dev`, `test`, `usb`) |
 | `mkosi.networkd/` | `systemd-networkd` tree (`80-ethernet.network`, preset) added by `cloudimg` and `baremetal`; `desktop` uses NetworkManager |
 | `mkosi.repart/` | partitions of the built image (ESP, root, verity) |
-| `mkosi.images/core/mkosi.extra/usr/lib/repart.d/` | partitions created at first boot (empty second root slot, `/var`) |
-| `mkosi.images/core/mkosi.extra/usr/lib/repart.sysinstall.d/`, `.../ccbdos/repart/` | installer schemes: `standard`, `home-separe` (copies of `repart.d/`, keep identical) |
+| `mkosi.images/core/mkosi.extra/usr/lib/repart.d/` | partitions created at first boot (empty second root slot, `/var`, `/home`) |
+| `mkosi.images/core/mkosi.extra/usr/lib/repart.sysinstall.d/` | partitions for the installer (copies of `repart.d/`, keep identical); one scheme, `/home` on its own partition (ADR-0022) |
 | `mkosi.images/core/mkosi.extra/usr/lib/sysupdate.d/` | A/B update transfers (root, verity, signature, UKI); bundle transfers are written by `finalize-sysupdate`; `@UPDATE_URL@` replaced at build |
 | `mkosi.initrd.conf/` | initrd configuration |
 | `mkosi.installer/` | USB installer drive (`usb` option, `desktop`, `baremetal`): UKI profiles `live` and `install` of the drive UKI only, `loader.conf`, `extra/` (`ccbdos-sysinstall`) (ADR-0016, ADR-0017); with `desktop`: profile `install-gui` (`uki-profiles-desktop/`) and the gnome-setup package (`gnome-setup/mkosi.prepare`: pinned download, built by `just deb` in the `gnome-setup-ccbdos-v2` branch, ADR-0018) |

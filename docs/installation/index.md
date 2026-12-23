@@ -40,7 +40,7 @@ These entries ignore `/etc/fstab` and the crypttab of the initrd, keep `/var` in
 
 ### Graphical installer
 
-On a `desktop` drive, choose `Install CCBDos (graphical)`. GDM opens the `gnome-initial-setup` session, where gnome-setup asks for the language, the keyboard, the timezone, the [partition scheme](partition-schemes.md) and the target disk, then confirms before erasing it. It calls `systemd-sysinstall` through its Varlink API with the definitions of the chosen scheme and the workstation UKI of the drive ESP ([ADR-0018](../adr/0018-graphical-installer-gnome-setup.md)). The disk page lists only the disks large enough for that scheme. The language, keyboard and timezone are set on the live system (`localed`, `timedated`), then copied to the workstation by `systemd-sysinstall` as `firstboot.*` credentials. The recovery key and the homed account come at the first boot.
+On a `desktop` drive, choose `Install CCBDos (graphical)`. GDM opens the `gnome-initial-setup` session, where gnome-setup asks for the language, the keyboard, the timezone and the target disk, then confirms before erasing it. It calls `systemd-sysinstall` through its Varlink API with the [partition definitions](partition-schemes.md) of `repart.sysinstall.d/` and the workstation UKI of the drive ESP ([ADR-0018](../adr/0018-graphical-installer-gnome-setup.md)). The disk page lists only the disks large enough for these partitions. The language, keyboard and timezone are set on the live system (`localed`, `timedated`), then copied to the workstation by `systemd-sysinstall` as `firstboot.*` credentials. The recovery key and the homed account come at the first boot.
 
 The last page asks to remove the USB drive. `Restart` stays disabled while the disk that holds the running root is present in `/sys/block/`, so the computer cannot restart on the drive. The page finds that disk when it is built, from the dm-verity device of `/` and its underlying partition. In a VM, `just vm-usb-eject` removes the drive (see [Text installer](#text-installer)).
 
@@ -61,21 +61,15 @@ just gnome-setup-publish <fork>/ccbdos/out/ccbdos-gnome-setup_<version>_amd64.de
 
 ### Text installer
 
-Choose `Install CCBDos`. `systemd-sysinstall` asks for the target disk, whether to erase it, then installs the `standard` scheme and reboots. Remove the drive before the reboot.
+Choose `Install CCBDos`. `systemd-sysinstall` asks for the target disk, whether to erase it, then installs the system ([Partitions](partition-schemes.md)) and reboots. Remove the drive before the reboot.
 
 `ccbdos-sysinstall` runs `systemd-sysinstall` with `--kernel=` set to the workstation UKI of the drive ESP. It takes the same options. Without it, `systemd-sysinstall` installs the running UKI, the one of the drive.
 
-From `Live System`, the same installation with the `standard` scheme:
+From `Live System`, the same installation:
 
 ```sh
 lsblk
 KERNEL_INSTALL_CONF_ROOT=/boot ccbdos-sysinstall --erase=yes --variables=yes --reboot=no /dev/<disk>
-```
-
-With a separate `/home` ([Partition schemes](partition-schemes.md)):
-
-```sh
-KERNEL_INSTALL_CONF_ROOT=/boot ccbdos-sysinstall --definitions=/usr/lib/ccbdos/repart/home-separe --erase=yes --variables=yes --reboot=no /dev/<disk>
 ```
 
 `KERNEL_INSTALL_CONF_ROOT=/boot` is required by hand. `bootctl install` writes its entry token (the name of the boot entry directory, `CCBDos`) to `/etc/kernel/` of the target root, which is read-only. The variable sends it to the ESP of the target, mounted on `/boot`. The `install` profile sets it for its service; a login shell does not get it. The workaround can go with systemd 263, which accepts the `/etc/kernel/entry-token` shipped in the image.
@@ -86,7 +80,7 @@ The installation ends with `Installation succeeded` and an EFI boot entry `Linux
 
 Without the drive, the machine boots the internal disk. The first boot is the one of a raw image:
 
-1. `systemd-repart` in the initrd creates root B and `/var` (LUKS2, sealed to the TPM2);
+1. `systemd-repart` in the initrd creates root B, `/var` and `/home` (LUKS2, sealed to the TPM2);
 2. the recovery key of `/var` is offered on the console (`systemd-cryptenroll-firstboot`);
 3. `systemd-firstboot` takes the locale, keymap and timezone from the `firstboot.*` credentials written by the installer;
 4. GDM opens the `gnome-initial-setup` session, where gnome-setup asks for the language, the keyboard, the timezone and the account ([ADR-0020](../adr/0020-first-boot-account-gnome-setup.md)).
@@ -105,7 +99,7 @@ lsblk -o NAME,SIZE,PARTLABEL,MOUNTPOINTS /dev/<disk>
 systemctl --failed
 ```
 
-`/var` is on `/dev/mapper/var`, and the disk holds the ESP, root A and B with their verity and signature partitions, and `CCBDos-var`.
+`/var` and `/home` are on two `/dev/mapper/` devices. The disk holds the ESP, root A and B with their verity and signature partitions, `CCBDos-var` and `CCBDos-home`.
 
 Check the account, as root:
 
@@ -136,5 +130,6 @@ just vm-start os-ccbdos-usb
 
 - The extension `ccbdos-setup` stays merged until the reboot that follows the first boot.
 - The recovery key of `/var` is still offered on the console at the first boot, and at every boot until one is enrolled.
+- No recovery key is offered for `/home`: add one by hand ([Key management](../administration/keys.md#add-a-recovery-key)). Without it, the data of `/home` is lost if the TPM2 refuses.
 - The graphical installer has no network page.
 - `timedatectl` shows `Time zone: n/a` on a workstation whose time zone came from a `firstboot.timezone` credential (graphical or text installer). The time zone is applied: `systemd-firstboot` writes the relative link `../../usr/share/zoneinfo/<zone>` in `/var/etc/localtime`, which `systemd-timedated` does not parse. `timedatectl set-timezone` rewrites the link and fixes the display.

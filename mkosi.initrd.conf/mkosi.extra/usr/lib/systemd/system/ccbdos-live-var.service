@@ -12,7 +12,7 @@ Before=initrd-fs.target
 [Service]
 Type=oneshot
 RemainAfterExit=yes
-ExecStart=mkdir -p /sysroot/var/log/journal /sysroot/var/home /sysroot/var/roothome /sysroot/var/lib/dbus
+ExecStart=mkdir -p /sysroot/var/log/journal /sysroot/var/roothome /sysroot/var/lib/dbus
 ExecStart=cp /sysroot/usr/share/factory/var/lib/dbus/machine-id /sysroot/var/lib/dbus/machine-id
 # Sysext ccbdos-setup de l'ESP (desktop, ADR-0019), chargée par systemd-stub : source du CopyFiles= qui la pose sur
 # l'ESP du poste à l'installation. Pas d'image sous /run : repart, lancé par systemd-sysinstall, l'ignore (denylist).

@@ -4,6 +4,7 @@
 - **Date**: 2026-12-08
 - **Deciders**: crocogab
 - **Related issue**: #40
+- **Amended by**: [ADR-0022](0022-single-partition-scheme.md) (one scheme: `/home` is always a separate encrypted volume, erased by a factory reset)
 
 ## Context
 
