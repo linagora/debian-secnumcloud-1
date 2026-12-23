@@ -1,0 +1,529 @@
+# French translation of gnome-setup, CCBDos fork.
+# This file is distributed under the same license as the gnome-setup package.
+msgid ""
+msgstr ""
+"Project-Id-Version: gnome-setup\n"
+"Report-Msgid-Bugs-To: https://github.com/linagora/debian-secnumcloud-1/issues\n"
+"PO-Revision-Date: 2026-12-23 12:00+0100\n"
+"Language-Team: French\n"
+"Language: fr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n > 1);\n"
+
+#: src/page/base.blp src/page/base.blp
+msgid "Back"
+msgstr "Retour"
+
+#: src/page/base.blp
+msgid "_Next"
+msgstr "_Suivant"
+
+#: src/page/base.blp src/page/base.blp
+msgid "Next"
+msgstr "Suivant"
+
+#: src/page/done/done_page.blp src/page/firstboot_done/page.blp
+#: src/page/recovery_key/recovery_key_page.blp
+#: src/page/recovery_key/recovery_key_page.blp
+msgid "Done"
+msgstr "Terminé"
+
+#: src/page/done/done_page.blp
+msgid "Installation Complete"
+msgstr "Installation terminée"
+
+#: src/page/done/done_page.blp
+msgid "{os_name} has been installed to this device. Reboot now to start using {os_name} or continue to test in this evaluation environment."
+msgstr "{os_name} est installé sur cet ordinateur. Redémarrez maintenant pour utiliser {os_name}, ou continuez à le tester dans cet environnement d’évaluation."
+
+#: src/page/done/done_page.blp
+msgid "Remove the USB drive, then restart to start using {os_name}."
+msgstr "Retirez la clé USB, puis redémarrez pour utiliser {os_name}."
+
+#: src/page/done/mod.rs
+msgid "The USB drive is removed. Restart to start using {os_name}."
+msgstr "La clé USB est retirée. Redémarrez pour utiliser {os_name}."
+
+#: src/page/done/done_page.blp
+msgid "_Not Now"
+msgstr "_Pas maintenant"
+
+#: src/page/done/done_page.blp
+msgid "_Reboot"
+msgstr "_Redémarrer"
+
+#: src/page/done/done_page.blp
+msgid "_Restart"
+msgstr "_Redémarrer"
+
+#: src/page/eula/page.blp
+msgid "Terms of Use"
+msgstr "Conditions d’utilisation"
+
+#: src/page/eula/page.blp
+msgid "I have read and accept the Terms of Use"
+msgstr "J’ai lu et j’accepte les conditions d’utilisation"
+
+#: src/page/firstboot_done/page.blp
+msgid "All Set"
+msgstr "Tout est prêt"
+
+#: src/page/firstboot_done/page.blp
+msgid "{os_name} is ready. Sign in with your new account."
+msgstr "{os_name} est prêt. Connectez-vous avec votre nouveau compte."
+
+#: src/page/firstboot_done/page.blp
+msgid "_Start Using the Computer"
+msgstr "_Commencer à utiliser l’ordinateur"
+
+#: src/page/installer/disk/rst.blp
+msgid "Intel RST"
+msgstr "Intel RST"
+
+#: src/page/installer/disk/rst.blp
+msgid "Unsupported Disk Configuration"
+msgstr "Configuration de disque non prise en charge"
+
+#: src/page/installer/disk/rst.blp
+msgid "Intel Rapid Storage Technology (RST) detected, which may interfere with the ability to detect and display disks for installation. If the disk you want to install to is missing from the list in the next step, you may need to reconfigure Intel RST in the device's firmware settings."
+msgstr "La technologie Intel Rapid Storage (RST) est active et peut empêcher la détection des disques. Si le disque voulu n’apparaît pas dans la liste à l’étape suivante, il peut être nécessaire de reconfigurer Intel RST dans les réglages du micrologiciel de l’ordinateur."
+
+#: src/page/installer/disk/select.blp
+msgid "Disk Selection"
+msgstr "Choix du disque"
+
+#: src/page/installer/disk/select.blp
+msgid "Unusable Disks"
+msgstr "Disques inutilisables"
+
+#: src/page/installer/disk/select.blp
+msgid "_Power Off"
+msgstr "_Éteindre"
+
+#: src/page/installer/disk/wipe_or_free.blp
+#: src/page/installer/disk/wipe_or_free.blp
+msgid "Existing Data Found"
+msgstr "Données existantes détectées"
+
+#: src/page/installer/disk/wipe_or_free.blp
+msgid "Install to Free Space"
+msgstr "Installer dans l’espace libre"
+
+#: src/page/installer/disk/wipe_or_free.blp
+msgid "Use free space on the disk for installation, preserving data"
+msgstr "Utiliser l’espace libre du disque et conserver les données"
+
+#: src/page/installer/disk/wipe_or_free.blp
+msgid "Use Entire Disk"
+msgstr "Utiliser tout le disque"
+
+#: src/page/installer/disk/wipe_or_free.blp
+msgid "Fully <b>erase all data</b> on disk and do a fresh installation"
+msgstr "<b>Effacer toutes les données</b> du disque et faire une nouvelle installation"
+
+#: src/page/installer/disk/wipe_or_free.blp
+msgid "Start _Installation"
+msgstr "Lancer l’_installation"
+
+#: src/page/installer/install/install_page.blp
+#: src/page/installer/install/install_page.blp
+msgid "Installing {os_name}"
+msgstr "Installation de {os_name}"
+
+#: src/page/keyboard/page.blp
+msgid "Keyboard Layout"
+msgstr "Disposition du clavier"
+
+#: src/page/keyboard/picker.blp
+msgid "Search keyboards"
+msgstr "Rechercher un clavier"
+
+#: src/page/keyboard/picker.blp
+msgid "No Matching Keyboard Layouts Found"
+msgstr "Aucune disposition de clavier trouvée"
+
+#: src/page/keyboard/picker.blp src/page/language/picker.blp
+msgid "Try a different search"
+msgstr "Essayez une autre recherche"
+
+#: src/page/language/page.blp
+msgid "Language"
+msgstr "Langue"
+
+#: src/page/language/picker.blp
+msgid "Search languages"
+msgstr "Rechercher une langue"
+
+#: src/page/language/picker.blp
+msgid "No Matching Languages Found"
+msgstr "Aucune langue trouvée"
+
+#: src/page/passphrase/page.blp
+msgid "Disk Passphrase"
+msgstr "Phrase de passe du disque"
+
+#: src/page/passphrase/page.blp
+msgid "Choose a Disk Passphrase"
+msgstr "Choisissez une phrase de passe pour le disque"
+
+#: src/page/passphrase/page.blp
+msgid "This computer has no security chip (TPM) to unlock its disk automatically. Enter this passphrase each time {os_name} starts. The recovery key on the next page unlocks the disk too."
+msgstr "Cet ordinateur n’a pas de puce de sécurité (TPM) pour déverrouiller le disque automatiquement. Cette phrase de passe sera demandée à chaque démarrage de {os_name}. La clé de récupération de la page suivante déverrouille aussi le disque."
+
+#: src/page/passphrase/page.blp
+msgid "Passphrase"
+msgstr "Phrase de passe"
+
+#: src/page/passphrase/page.blp
+msgid "Confirm Passphrase"
+msgstr "Confirmer la phrase de passe"
+
+#: src/page/prerelease/page.blp
+msgid "Disclaimer"
+msgstr "Avertissement"
+
+#: src/page/prerelease/page.blp
+msgid "Experimental Software"
+msgstr "Logiciel expérimental"
+
+#: src/page/prerelease/page.blp
+msgid "Pre-release Software"
+msgstr "Version préliminaire"
+
+#: src/page/prerelease/page.blp
+msgid "This is an experimental build of {os_name}, built to test new features that are still in development. Breaking changes and data loss are likely. We provide no stability or security guarantees. Do not store any important data. Do not use in a production environment."
+msgstr "Ceci est une version expérimentale de {os_name}, destinée à tester des fonctionnalités en cours de développement. Des changements incompatibles et des pertes de données sont probables. Aucune garantie de stabilité ni de sécurité n’est fournie. N’y stockez aucune donnée importante. Ne l’utilisez pas en production."
+
+#: src/page/prerelease/page.blp
+msgid "This is a pre-release build of {os_name}. Please be aware that breaking changes may still occur. You may need to manually migrate data after such a change. We provide no stability or security guarantees. Back up all important data. Do not use in a production environment."
+msgstr "Ceci est une version préliminaire de {os_name}. Des changements incompatibles restent possibles et peuvent vous obliger à migrer vos données à la main. Aucune garantie de stabilité ni de sécurité n’est fournie. Sauvegardez toutes vos données importantes. Ne l’utilisez pas en production."
+
+#: src/page/prerelease/page.blp
+msgid "Experimental Feature(s)"
+msgstr "Fonctionnalités expérimentales"
+
+#: src/page/recovery_key/recovery_key_page.blp
+msgid "Back Up Recovery Keys"
+msgstr "Sauvegarder les clés de récupération"
+
+#: src/page/recovery_key/recovery_key_page.blp
+msgid "Write down or save these secret keys to a secure location, such as on paper in your safe or in a password manager. Each one opens its volume if the security chip (TPM) refuses. They are shown only once."
+msgstr "Notez ou enregistrez ces clés secrètes en lieu sûr, par exemple sur papier dans un coffre ou dans un gestionnaire de mots de passe. Chacune ouvre son volume si la puce de sécurité (TPM) refuse. Elles ne sont affichées qu’une seule fois."
+
+#: src/page/recovery_key/recovery_key_page.blp
+msgid "Recovery Keys"
+msgstr "Clés de récupération"
+
+#: src/page/recovery_key/mod.rs
+msgid "Recovery Key"
+msgstr "Clé de récupération"
+
+#: src/page/recovery_key/mod.rs
+msgid "Show QR Code for Recovery Key"
+msgstr "Afficher le code QR de la clé de récupération"
+
+#: src/page/recovery_key/recovery_key_page.blp
+msgid "I backed up the recovery keys"
+msgstr "J’ai sauvegardé les clés de récupération"
+
+#: src/page/recovery_key/recovery_key_page.blp
+msgid "_Done"
+msgstr "_Terminé"
+
+#: src/page/recovery_key/recovery_key_page.blp
+msgid "QR Code"
+msgstr "Code QR"
+
+#: src/page/recovery_key/recovery_key_page.blp
+msgid "Scan to Back Up"
+msgstr "Scanner pour sauvegarder"
+
+#: src/page/recovery_key/recovery_key_page.blp
+msgid "Scan this code with your phone and store the key in a password manager"
+msgstr "Scannez ce code avec votre téléphone et enregistrez la clé dans un gestionnaire de mots de passe"
+
+#: src/page/timezone/page.blp src/page/timezone/page.blp
+msgid "Time Zone"
+msgstr "Fuseau horaire"
+
+#: src/page/timezone/page.blp
+msgid "The installed system uses this time zone."
+msgstr "Le système installé utilise ce fuseau horaire."
+
+#: src/page/user/page.blp
+msgid "Account"
+msgstr "Compte"
+
+#: src/page/user/page.blp
+msgid "Create Your Account"
+msgstr "Créez votre compte"
+
+#: src/page/user/page.blp
+msgid "Your files are stored in an encrypted home, unlocked by your password. A security key can be added to sign in."
+msgstr "Vos fichiers sont stockés dans un dossier personnel chiffré, déverrouillé par votre mot de passe. Une clé de sécurité peut être ajoutée pour se connecter."
+
+#: src/page/user/page.blp
+msgid "Full Name"
+msgstr "Nom complet"
+
+#: src/page/user/page.blp
+msgid "User Name"
+msgstr "Nom d’utilisateur"
+
+#: src/page/user/page.blp
+msgid "Password"
+msgstr "Mot de passe"
+
+#: src/page/user/page.blp
+msgid "Confirm Password"
+msgstr "Confirmer le mot de passe"
+
+#: src/page/user/page.blp
+msgid "Security Key"
+msgstr "Clé de sécurité"
+
+#: src/page/user/page.blp
+msgid "Enroll a FIDO2 security key. Touch it when it blinks."
+msgstr "Enregistrer une clé de sécurité FIDO2. Touchez-la quand elle clignote."
+
+#: src/page/user/page.blp
+msgid "Security Key PIN"
+msgstr "Code PIN de la clé de sécurité"
+
+#: src/page/welcome/page.blp src/page/language/page.rs
+msgid "Welcome"
+msgstr "Bienvenue"
+
+#: src/page/welcome/page.blp
+msgid "Try or Install?"
+msgstr "Essayer ou installer ?"
+
+#: src/page/welcome/page.blp
+msgid "Welcome {os_name}"
+msgstr "Bienvenue dans {os_name}"
+
+#: src/page/welcome/page.blp
+msgid "You can start an installation while you continue testing {os_name}"
+msgstr "Vous pouvez lancer une installation tout en continuant à tester {os_name}"
+
+#: src/page/welcome/page.blp
+msgid "You can try {os_name} in a temporary environment before you install, or you can start an installation right away."
+msgstr "Vous pouvez essayer {os_name} dans un environnement temporaire avant de l’installer, ou lancer l’installation tout de suite."
+
+#: src/page/welcome/page.blp
+msgid "_Try {os_name}"
+msgstr "_Essayer {os_name}"
+
+#: src/page/welcome/page.blp
+msgid "Try out the operating system in a temporary environment before you install"
+msgstr "Essayer le système dans un environnement temporaire avant de l’installer"
+
+#: src/page/welcome/page.blp
+msgid "_Install Now"
+msgstr "_Installer maintenant"
+
+#: src/window.blp
+msgid "Setup"
+msgstr "Configuration"
+
+#: src/models/disk/disk.rs
+msgid "Unknown Disk"
+msgstr "Disque inconnu"
+
+#: src/models/disk/disk.rs
+msgid "This disk is fully empty"
+msgstr "Ce disque est entièrement vide"
+
+#: src/models/disk/disk.rs
+msgid "This disk contains existing data"
+msgstr "Ce disque contient des données"
+
+#: src/page/firstboot_done/mod.rs
+msgid "The first boot could not be completed. Restart the computer to try again."
+msgstr "Le premier démarrage n’a pas pu se terminer. Redémarrez l’ordinateur pour réessayer."
+
+#: src/page/installer/disk/confirm.rs
+msgid "Begin Installation?"
+msgstr "Commencer l’installation ?"
+
+#: src/page/installer/disk/confirm.rs src/page/installer/disk/confirm.rs
+msgid "Cancel"
+msgstr "Annuler"
+
+#. TRANSLATORS: This appears in a dialog immediately before performing a nondestructive installation,
+#. in other words either the disk is empty or we won't destroy any data
+#: src/page/installer/disk/confirm.rs
+msgid "Once the installation begins, the changes to the selected disk are irreversible. Continue with installation?"
+msgstr "Une fois l’installation commencée, les modifications du disque choisi sont irréversibles. Continuer l’installation ?"
+
+#: src/page/installer/disk/confirm.rs
+msgid "Install"
+msgstr "Installer"
+
+#. TRANSLATORS: This appears in a dialog immediately before wiping the disk and installing the
+#. OS. The user explicitly chose to wipe the disk before this dialog appears.
+#: src/page/installer/disk/confirm.rs
+msgid "Once the installation begins, the changes to the selected disk are irreversible. <b>Proceeding will fully erase all software, documents, and data from the disk.</b> Continue with installation?"
+msgstr "Une fois l’installation commencée, les modifications du disque choisi sont irréversibles. <b>Tous les logiciels, documents et données du disque seront effacés.</b> Continuer l’installation ?"
+
+#: src/page/installer/disk/confirm.rs src/page/installer/disk/confirm.rs
+msgid "Erase and Install"
+msgstr "Effacer et installer"
+
+#: src/page/installer/disk/confirm.rs
+msgid "Insufficient Free Space"
+msgstr "Espace libre insuffisant"
+
+#. TRANSLATORS: This appears in a dialog immediately before wiping the disk and installing the
+#. OS if the selected disk has some free space but not enough. The user didn't
+#. actively choose to wipe the disk; this dialog is Setup informing the user that
+#. this is their only option given the current state of the disks
+#: src/page/installer/disk/confirm.rs
+msgid "There is not enough free space on the selected disk to install the operating system to. <b>Proceeding will fully erase all software, documents, and data from the disk.</b> Continue with installation?"
+msgstr "Le disque choisi n’a pas assez d’espace libre pour installer le système. <b>Tous les logiciels, documents et données du disque seront effacés.</b> Continuer l’installation ?"
+
+#: src/page/installer/disk/confirm.rs
+msgid "Disk is Full"
+msgstr "Le disque est plein"
+
+#. TRANSLATORS: This appears in a dialog immediately before wiping the disk and installing the
+#. OS if the selected disk has no free space. The user didn't actively choose to
+#. wipe the disk; this dialog is Setup informing the user that this is their only
+#. option given the current state of the disks
+#: src/page/installer/disk/confirm.rs
+msgid "The selected disk has no free space to install the operating system to. <b>Proceeding will fully erase all software, documents, and data from the disk.</b> Continue with installation?"
+msgstr "Le disque choisi n’a pas d’espace libre pour installer le système. <b>Tous les logiciels, documents et données du disque seront effacés.</b> Continuer l’installation ?"
+
+#: src/page/installer/disk/disk_row.rs
+msgid "Disk Has Insufficient Free Space"
+msgstr "Espace libre insuffisant sur le disque"
+
+#: src/page/installer/disk/disk_row.rs
+msgid "This disk does not have enough free space for an installation. The entire disk will be erased."
+msgstr "Ce disque n’a pas assez d’espace libre pour une installation. Il sera entièrement effacé."
+
+#: src/page/installer/disk/disk_row.rs
+msgid "Disk Is Full"
+msgstr "Le disque est plein"
+
+#: src/page/installer/disk/disk_row.rs
+msgid "This disk is full or has very limit free space available. The entire disk will be erased."
+msgstr "Ce disque est plein ou presque. Il sera entièrement effacé."
+
+#: src/page/installer/disk/disk_row.rs
+msgid "Disk Has Unsupported Partition Table"
+msgstr "Table de partitions non prise en charge"
+
+#: src/page/installer/disk/disk_row.rs
+msgid "This disk has an unsupported partition table. Only GTP is supported."
+msgstr "La table de partitions de ce disque n’est pas prise en charge. Seul le format GPT l’est."
+
+#: src/page/installer/disk/disk_row.rs
+msgid "Disk Too Small"
+msgstr "Disque trop petit"
+
+#: src/page/installer/disk/disk_row.rs
+msgid "This disk cannot be used to perform an installation of {os_name} as it requires at least {min_disk_size} GB of available space."
+msgstr "Ce disque ne peut pas recevoir {os_name}, qui demande au moins {min_disk_size} d’espace disponible."
+
+#: src/page/installer/disk/disk_row.rs
+msgid "Warning"
+msgstr "Avertissement"
+
+#: src/page/installer/disk/disk_row.rs
+msgid "More Information"
+msgstr "Plus d’informations"
+
+#: src/page/installer/disk/select.rs
+msgid "Select a Disk"
+msgstr "Choisissez un disque"
+
+#: src/page/installer/disk/select.rs
+msgid "Select the disk to install the operating system to. <b>Make sure any important documents and files have been backed up.</b>"
+msgstr "Choisissez le disque sur lequel installer le système. <b>Vérifiez que vos documents et fichiers importants sont sauvegardés.</b>"
+
+#: src/page/installer/disk/select.rs
+msgid "No Usable Disks Detected"
+msgstr "Aucun disque utilisable détecté"
+
+#: src/page/installer/disk/select.rs
+msgid "Unable to detect any disks that are suitable to install the operating system to. Make sure that all disks are properly connected and meet the minimum requirements, and that the device's firmware is configured correctly."
+msgstr "Aucun disque ne convient pour installer le système. Vérifiez que les disques sont bien branchés et respectent la configuration minimale, et que le micrologiciel de l’ordinateur est correctement réglé."
+
+#: src/page/installer/install/mod.rs
+msgid "Installation Failed"
+msgstr "Échec de l’installation"
+
+#: src/page/installer/install/mod.rs
+msgid "Getting Warmed Up..."
+msgstr "Préparation…"
+
+#: src/page/installer/install/mod.rs
+msgid "Minimizing"
+msgstr "Calcul de la taille minimale"
+
+#: src/page/installer/install/mod.rs
+msgid "Placing"
+msgstr "Placement des partitions"
+
+#: src/page/installer/install/mod.rs
+msgid "Wiping disk"
+msgstr "Effacement du disque"
+
+#: src/page/installer/install/mod.rs
+msgid "Wiping Partition"
+msgstr "Effacement de la partition"
+
+#: src/page/installer/install/mod.rs
+msgid "Copying Partition ({percent}%)"
+msgstr "Copie de la partition ({percent} %)"
+
+#: src/page/installer/install/mod.rs
+msgid "Formatting Partition"
+msgstr "Formatage de la partition"
+
+#: src/page/installer/install/mod.rs
+msgid "Adjusting Partition"
+msgstr "Ajustement de la partition"
+
+#: src/page/installer/install/mod.rs
+msgid "Writing Partition Table"
+msgstr "Écriture de la table de partitions"
+
+#: src/page/installer/install/mod.rs
+msgid "Installing Bootloader"
+msgstr "Installation du chargeur de démarrage"
+
+#: src/page/installer/install/mod.rs
+msgid "Finished"
+msgstr "Terminé"
+
+#: src/page/passphrase/mod.rs
+msgid "The passphrases do not match."
+msgstr "Les phrases de passe ne correspondent pas."
+
+#: src/page/passphrase/mod.rs
+msgid "The passphrase could not be set."
+msgstr "La phrase de passe n’a pas pu être définie."
+
+#: src/page/user/mod.rs
+msgid "The user name must start with a lowercase letter and contain only lowercase letters, digits, \"-\" and \"_\"."
+msgstr "Le nom d’utilisateur doit commencer par une lettre minuscule et ne contenir que des lettres minuscules, des chiffres, « - » et « _ »."
+
+#: src/page/user/mod.rs
+msgid "The passwords do not match."
+msgstr "Les mots de passe ne correspondent pas."
+
+#: src/page/user/mod.rs
+msgid "Creating the account. Touch the security key when it blinks."
+msgstr "Création du compte. Touchez la clé de sécurité quand elle clignote."
+
+#: src/page/user/mod.rs
+msgid "Creating the account…"
+msgstr "Création du compte…"
+
+#: src/page/user/mod.rs
+msgid "The account could not be created."
+msgstr "Le compte n’a pas pu être créé."
