@@ -36,7 +36,7 @@ pub fn set_post_install_unit(unit: Option<String>) {
 }
 
 /// Partition definitions passed to systemd-sysinstall (`[page:installer] definitions=` in
-/// pages.conf), the built-in GNOME OS definitions otherwise. The scheme page can replace it.
+/// pages.conf), the built-in GNOME OS definitions otherwise.
 static DEFINITIONS: Mutex<Option<String>> = Mutex::new(None);
 
 /// Kernel image to install (`[page:installer] kernel-image=`, `{IMAGE_VERSION}` replaced from os-release),
