@@ -20,6 +20,11 @@ sys.exit(found != expected)
     rm -f /var/tmp/disk.raw
 }
 
+# KeyFile= de repart.sysinstall.d/ : créé par la clé d'installation, absent d'un poste
+mkdir -p /var/lib/ccbdos
+(umask 077; head -c 32 /dev/urandom >/var/lib/ccbdos/install.key)
+trap 'rm -f /var/lib/ccbdos/install.key' EXIT
+
 # Deux emplacements racine (A et B), chacun avec verity et signature
 slot="root-x86-64 root-x86-64-verity root-x86-64-verity-sig"
 check /usr/lib/repart.sysinstall.d "esp $slot $slot var home"

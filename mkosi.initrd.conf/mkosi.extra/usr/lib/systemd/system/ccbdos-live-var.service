@@ -14,8 +14,11 @@ Type=oneshot
 RemainAfterExit=yes
 ExecStart=mkdir -p /sysroot/var/log/journal /sysroot/var/roothome /sysroot/var/lib/dbus
 ExecStart=cp /sysroot/usr/share/factory/var/lib/dbus/machine-id /sysroot/var/lib/dbus/machine-id
+ExecStart=mkdir -p /sysroot/var/lib/ccbdos
+# Clé temporaire des volumes créés par l'installation (KeyFile= de repart.sysinstall.d/, ADR-0023) : aléatoire, en
+# mémoire seulement, différente à chaque démarrage de la clé
+ExecStart=sh -c 'umask 077 && head -c 32 /dev/urandom >/sysroot/var/lib/ccbdos/install.key'
 # Sysext ccbdos-setup de l'ESP (desktop, ADR-0019), chargée par systemd-stub : source du CopyFiles= qui la pose sur
 # l'ESP du poste à l'installation. Pas d'image sous /run : repart, lancé par systemd-sysinstall, l'ignore (denylist).
 # Absente (baremetal) : échec ignoré
-ExecStart=mkdir -p /sysroot/var/lib/ccbdos
 ExecStart=-cp /.extra/global_sysext/ccbdos-setup.sysext.raw /sysroot/var/lib/ccbdos/ccbdos-setup.sysext.raw
