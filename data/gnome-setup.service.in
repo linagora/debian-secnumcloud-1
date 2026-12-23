@@ -13,6 +13,8 @@ After=gnome-session.target
 
 [Service]
 Type=oneshot
+# CCBDos: the session account now exists, make the bus apply its policy (org.gnome.Setup.locale1.conf)
+ExecStartPre=-/usr/bin/busctl --system call org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus ReloadConfig
 ExecStart=@bindir@/gnome-setup
 ExecStopPost=-@libexecdir@/gnome-session-ctl --shutdown
 Restart=no

@@ -4,6 +4,7 @@ use crate::page::base::{BasePage, BasePageExt, BasePageImpl, BasePageImplExt};
 use adw::prelude::*;
 use adw::subclass::prelude::*;
 use glib::collections::strv::StrV;
+use gtk::gio;
 
 use crate::interfaces::LocaledProxy;
 use crate::models::keyboard::Keyboard;
@@ -24,6 +25,31 @@ impl KeyboardPage {
     pub fn set_selected_keyboard_by_id(&self, id: Option<&str>) {
         self.imp().picker.set_selected_by_id(id);
     }
+}
+
+const INPUT_SOURCES_SCHEMA: &str = "org.gnome.desktop.input-sources";
+
+/// CCBDos: use `keyboard` in the running session. localed only sets the keyboard of the login screen and of the
+/// sessions opened later: without this, a password typed on the next pages uses another layout than the login screen.
+fn apply_to_session(keyboard: &Keyboard) {
+    // Settings::new aborts when the schema is missing
+    let has_schema = gio::SettingsSchemaSource::default()
+        .and_then(|source| source.lookup(INPUT_SOURCES_SCHEMA, true))
+        .is_some();
+    if !has_schema {
+        log::warn!("No {INPUT_SOURCES_SCHEMA} schema, the session keeps its keyboard layout");
+        return;
+    }
+
+    let settings = gio::Settings::new(INPUT_SOURCES_SCHEMA);
+    let sources = vec![("xkb".to_string(), keyboard.id())].to_variant();
+    settings.delay();
+    if let Err(e) =
+        settings.set_value("sources", &sources).and_then(|_| settings.set_uint("current", 0))
+    {
+        log::error!("Failed to set the keyboard layout of the session: {e}");
+    }
+    settings.apply();
 }
 
 mod imp {
@@ -107,6 +133,10 @@ mod imp {
                 self.obj().go_next();
                 return;
             };
+
+            if !crate::is_demo() {
+                apply_to_session(&keyboard);
+            }
 
             glib::spawn_future_local(async move {
                 let localed = match LocaledProxy::new(crate::system_bus()).await {

@@ -48,6 +48,12 @@ install_data(
   install_dir: get_option('datadir') / 'polkit-1' / 'rules.d',
 )
 
+# CCBDos: language and keyboard pages, denied by the D-Bus policy of Debian
+install_data(
+  'org.gnome.Setup.locale1.conf',
+  install_dir: get_option('datadir') / 'dbus-1' / 'system.d',
+)
+
 node = find_program('node', required: false, disabler: true)
 test('Validate polkit rule behaviour', node,
      args: [files('tests/polkit-rule-test.js'), files('20-gnome-setup.rules')])
