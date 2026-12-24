@@ -17,11 +17,11 @@ Documentation site: <https://linagora.github.io/debian-secnumcloud-1/>, built fr
 | `mkosi.images/core/mkosi.profiles/`, `mkosi.profiles/` | mkosi profiles (`cloudimg`, `baremetal`, `desktop`, `dev`, `test`, `usb`) |
 | `mkosi.networkd/` | `systemd-networkd` tree (`80-ethernet.network`, preset) added by `cloudimg` and `baremetal`; `desktop` uses NetworkManager |
 | `mkosi.repart/` | partitions of the built image (ESP, root, verity) |
-| `mkosi.images/core/mkosi.extra/usr/lib/repart.d/` | partitions created at first boot (empty second root slot, `/var`) |
-| `mkosi.images/core/mkosi.extra/usr/lib/repart.sysinstall.d/`, `.../ccbdos/repart/` | installer schemes: `standard`, `home-separe` (copies of `repart.d/`, keep identical) |
+| `mkosi.images/core/mkosi.extra/usr/lib/repart.d/` | partitions created at first boot (empty second root slot, `/var`, `/home`) |
+| `mkosi.images/core/mkosi.extra/usr/lib/repart.sysinstall.d/` | partitions for the installer (copies of `repart.d/`, keep identical except the encryption and `FactoryReset=` of `/var` and `/home`, ADR-0023); one scheme, `/home` on its own partition (ADR-0022) |
 | `mkosi.images/core/mkosi.extra/usr/lib/sysupdate.d/` | A/B update transfers (root, verity, signature, UKI); bundle transfers are written by `finalize-sysupdate`; `@UPDATE_URL@` replaced at build |
 | `mkosi.initrd.conf/` | initrd configuration |
-| `mkosi.installer/` | USB installer drive (`usb` option, `desktop`, `baremetal`): UKI profiles `live` and `install` of the drive UKI only, `loader.conf`, `extra/` (`ccbdos-sysinstall`) (ADR-0016, ADR-0017); with `desktop`: profile `install-gui` (`uki-profiles-desktop/`) and the gnome-setup package (`gnome-setup/mkosi.prepare`: pinned download, built by `just deb` in the `gnome-setup-ccbdos` branch, ADR-0018) |
+| `mkosi.installer/` | USB installer drive (`usb` option, `desktop`, `baremetal`): UKI profiles `live` and `install` of the drive UKI only, `loader.conf`, `extra/` (`ccbdos-sysinstall`, `ccbdos-recovery-keys`: ADR-0023) (ADR-0016, ADR-0017); with `desktop`: profile `install-gui` (`uki-profiles-desktop/`) and the gnome-setup package (`gnome-setup/mkosi.prepare`: pinned download, built by `just deb` in the `gnome-setup-ccbdos-v2` branch, ADR-0018) |
 | `mkosi.images/core/mkosi.extra/etc/fstab` | `/var` and `/root` mounts (ADR-0013); the kernel command line mounts nothing |
 | `mkosi.finalize`, `mkosi.sandbox/usr/bin/` | build-time scripts run on the final tree (`/etc` redirections, update server URL and public key) |
 | `mkosi.postoutput` | after the build: `SHA256SUMS` and `SHA256SUMS.gpg` laid out for sysupdate; `dev-build` and `update-url` read by `just deploy`; `usb` option: installer drive image `.usb.raw.zst` (`build-installer-image`, ADR-0017) |

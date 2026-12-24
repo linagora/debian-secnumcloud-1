@@ -1,6 +1,6 @@
 #!/bin/bash
 # Installe gnome-setup (fork CCBDos, ADR-0018) depuis le paquet publié sur le serveur du projet par
-# just deb (branche gnome-setup-ccbdos) puis just gnome-setup-publish (poste de publication).
+# just deb (branche gnome-setup-ccbdos-v2) puis just gnome-setup-publish (poste de publication).
 # Les deux lignes deb= et sha256= épinglent la version : les changer (sortie de just gnome-setup-publish) est
 # la seule façon de changer de gnome-setup. Le contenu de ce script fait partie de la clé du cache mkosi.
 set -euo pipefail
@@ -9,8 +9,8 @@ set -euo pipefail
 [[ "$1" == final ]] || exit 0
 
 url=https://51.195.222.221/ccbdos/images/packages/gnome-setup/
-deb=ccbdos-gnome-setup_0.1.0+git20261211.5b4f556_amd64.deb
-sha256=e63744512fdd97b384cbb753050f400e0d4eba0321cd0d942b8e57154e457a5d
+deb=ccbdos-gnome-setup_0.1.0+git20261223.80559d5_amd64.deb
+sha256=50995cde63ba00ae5b1ee5b9bde5674e899cc40490a63cef3cf764c92de8ee57
 
 # À la racine de l'image : mkosi-chroot monte un /var/tmp et un /tmp vides
 curl --fail --silent --show-error --output "$BUILDROOT/$deb" "$url$deb"

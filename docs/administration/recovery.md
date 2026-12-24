@@ -19,19 +19,31 @@ machine, `bootctl list` shows the entries and `bootctl set-oneshot <id>` selects
 ## Factory reset
 
 !!! warning
-    A factory reset erases `/var`: users, `/home`, `/root`, logs, the machine ID and every file
+    A factory reset erases `/var` and `/home`: users and their files, `/root`, logs, the machine ID and every file
     redirected from `/etc` to `/var/etc`. There is no confirmation.
 
 `systemd.factory_reset=1` makes `systemd-repart` in the initrd delete and recreate the partitions marked
-`FactoryReset=yes`. Only `/var` is marked (`usr/lib/repart.d/40-var.conf`). The ESP and the two root
+`FactoryReset=yes`. `/var` and `/home` are marked (`40-var.conf` and `50-home.conf` in `usr/lib/repart.d/`). The ESP and the two root
 slots are kept, so the machine stays on the version it booted.
 
-The entry also sets `rd.systemd.unit=ccbdos-factory-reset.target`: this boot stays in the initrd. It mounts
-the root, recreates `/var`, marks the reset as complete and reboots. It never mounts `/var`: the mount of
+The entry also sets `rd.luks=no`, so that the initrd does not ask for the recovery key of the old `/var`, and
+`rd.systemd.unit=ccbdos-factory-reset.target`: this boot stays in the initrd. It mounts
+the root, recreates `/var` and `/home`, marks the reset as complete and reboots. It never mounts `/var`: the mount of
 the old partition would be cancelled when `systemd-repart` deletes it, and the boot would end in
 emergency mode. The next boot uses the normal entry. The new `/var` holds a machine ID set to
 `uninitialized`, so this boot is a first boot: `systemd-firstboot` runs again, or reads its credentials
 (see [VM](../getting-started/vm.md)). If `systemd-repart` fails, the initrd opens an emergency shell.
+
+The new volumes have no recovery key, and the old keys no longer open anything. At the next boot, before the account
+is created, the console shows a new key for `/var` and one for `/home`, and waits until `yes` is typed
+([ADR-0025](../adr/0025-recovery-keys-after-factory-reset.md)). The keys are shown only once. If the machine is
+switched off before the confirmation, the next boot shows new ones.
+
+!!! warning
+    The administrator does the factory reset and stores the new keys. This is an instruction: the boot menu does not
+    ask for a password, so anyone at the machine can start a reset and read the keys. If someone else has seen them,
+    [replace them](keys.md#replace-the-recovery-key).
+
 Why the reset boot stays in the initrd: [ADR-0006](../adr/0006-factory-reset-initrd-only-boot.md).
 
 ```sh

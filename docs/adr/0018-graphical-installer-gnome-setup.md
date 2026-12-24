@@ -4,6 +4,7 @@
 - **Date**: 2026-12-11
 - **Deciders**: Baptiste Sibellas
 - **Related issue**: #101
+- **Amended by**: [ADR-0022](0022-single-partition-scheme.md) (no choice of partition scheme in the installer), [ADR-0023](0023-recovery-keys-at-installation.md) (recovery keys shown by the installer)
 
 ## Context
 

@@ -1,0 +1,208 @@
+#!/usr/bin/python3
+# Sysext ccbdos-setup (ADR-0019) : sort de la racine gnome-setup, gnome-initial-setup et les paquets qu'eux seuls
+# utilisent. Lancé par mkosi.finalize avec les profils desktop et usb, avant finalize-etc et finalize-dpkg.
+#
+# Les paquets de départ sont dans mkosi.installer/setup-sysext/packages. S'y ajoute chaque paquet installé dont
+# seuls ces paquets dépendent, sauf ceux de Packages= (demandés par la configuration). Leurs fichiers de /usr et
+# leur base dpkg (info/, status.d/ccbdos-setup) vont dans $OUTPUTDIR/ccbdos-setup.tree, leurs fichiers de /etc sont
+# supprimés : une sysext ne porte que /usr. Ceux de /var restent (hors de la partition racine). build-installer-image
+# en fait une image signée, posée sur la clé.
+#
+# La sysext ajoute aussi mkosi.installer/setup-sysext/extra et une copie de 00-esp.conf de repart.sysinstall.d
+# d'installation, avec un CopyFiles= qui pose la sysext dans /loader/extensions/ de l'ESP du poste installé
+# (systemd-sysinstall crée l'ESP ; /var est créé au premier démarrage).
+
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+
+NAME = "ccbdos-setup"
+ROOT = os.environ["BUILDROOT"]
+SRC = os.environ["SRCDIR"]
+TREE = os.path.join(os.environ["OUTPUTDIR"], f"{NAME}.tree")
+DB_REL = "usr/lib/sysimage/dpkg"
+
+# Définitions de l'installation (pages.conf de gnome-setup, systemd-sysinstall) : 00-esp.conf reçoit la sysext
+ESP_CONF = "usr/lib/repart.sysinstall.d/00-esp.conf"
+ESP_COPY = f"""
+# Sysext {NAME} (ADR-0019) : chargée par systemd-stub au premier démarrage du poste, retirée par
+# ccbdos-firstboot-done.service. Écrite par mcopy (mtools, dans la sysext). Source : la copie que
+# ccbdos-live-var.service pose dans le /var en mémoire de la clé. Lancé par le service systemd-sysinstall, repart
+# ignore tout fichier sous /run, /tmp ou /var/tmp (denylist), et ne voit pas l'automount /boot depuis son espace de
+# noms de montage. Ajouté par split-setup-sysext : ce fichier remplace celui de la racine tant que la sysext est
+# fusionnée.
+CopyFiles=/var/lib/ccbdos/{NAME}.sysext.raw:/loader/extensions/{NAME}.sysext.raw
+"""
+
+
+def log(msg):
+    print(f"split-setup-sysext : {msg}", flush=True)
+
+
+def read_list(path):
+    with open(path) as f:
+        return [l.split("#")[0].strip() for l in f if l.split("#")[0].strip()]
+
+
+def parse_status(text):
+    pkgs = {}
+    for stanza in text.split("\n\n"):
+        fields = dict(re.findall(r"^([A-Za-z-]+): ?(.*)$", stanza, re.M))
+        if "Package" in fields and "installed" in fields.get("Status", ""):
+            pkgs[fields["Package"]] = (fields, stanza.strip("\n"))
+    return pkgs
+
+
+def closure(pkgs, seeds, manual):
+    provides = {}
+    for name, (f, _) in pkgs.items():
+        for p in f.get("Provides", "").split(","):
+            p = p.strip().split(" ")[0]
+            if p:
+                provides.setdefault(p, set()).add(name)
+
+    def satisfiers(alt):
+        out = set()
+        for a in alt.split("|"):
+            a = a.strip().split(" ")[0].split(":")[0]
+            if a in pkgs:
+                out.add(a)
+            out |= provides.get(a, set())
+        return out
+
+    deps = {
+        name: [satisfiers(a) for fld in ("Depends", "Pre-Depends") for a in f.get(fld, "").split(",") if a.strip()]
+        for name, (f, _) in pkgs.items()
+    }
+
+    moved = set(seeds)
+    changed = True
+    while changed:
+        changed = False
+        for p, (f, _) in pkgs.items():
+            if p in moved or p in manual or f.get("Essential") == "yes" or f.get("Priority") == "required":
+                continue
+            # Dépendance d'un paquet déplacé, et plus aucun paquet de la racine n'en a besoin
+            if not any(p in alt for q in moved for alt in deps[q]):
+                continue
+            if any(p in alt and not (alt - moved - {p}) for q in pkgs if q not in moved for alt in deps[q]):
+                continue
+            moved.add(p)
+            changed = True
+
+    # Contrôle : aucune dépendance de la racine ne repose sur un paquet déplacé seulement
+    for q in pkgs:
+        if q in moved:
+            continue
+        for alt in deps[q]:
+            if alt and not (alt - moved):
+                sys.exit(f"split-setup-sysext : {q} dépend de {sorted(alt)}, sorti de la racine")
+    return moved
+
+
+def in_root(path):
+    """Chemin réel dans l'arbre (liens de dossiers résolus, /lib -> usr/lib), relatif à ROOT."""
+    parent = os.path.realpath(os.path.join(ROOT, os.path.dirname(path).lstrip("/")))
+    if parent != ROOT and not parent.startswith(ROOT + "/"):
+        return None
+    return os.path.relpath(os.path.join(parent, os.path.basename(path)), ROOT)
+
+
+def copy_to_tree(rels):
+    # cp -a --parents : propriétaires, droits, liens et xattrs gardés, dossiers parents compris
+    for i in range(0, len(rels), 500):
+        subprocess.run(["cp", "-a", "--parents", "--no-dereference", "-t", TREE, "--", *rels[i:i + 500]],
+                       cwd=ROOT, check=True)
+
+
+def main():
+    db = os.path.realpath(os.path.join(ROOT, "var/lib/dpkg"))
+    with open(os.path.join(db, "status")) as f:
+        pkgs = parse_status(f.read())
+
+    seeds = set(read_list(os.path.join(SRC, "mkosi.installer/setup-sysext/packages")))
+    missing = seeds - pkgs.keys()
+    if missing:
+        sys.exit(f"split-setup-sysext : paquets absents de l'image : {sorted(missing)}")
+    with open(os.environ["MKOSI_CONFIG"]) as f:
+        manual = set(json.load(f).get("Packages") or []) - seeds
+    moved = closure(pkgs, seeds, manual)
+    log(f"{len(moved)} paquets : {' '.join(sorted(moved))}")
+
+    shutil.rmtree(TREE, ignore_errors=True)
+    os.makedirs(TREE)
+
+    files, etc, other, info = [], [], [], []
+    for p in sorted(moved):
+        arch = pkgs[p][0].get("Architecture", "")
+        names = [p, f"{p}:{arch}"]
+        info += [os.path.join(DB_REL, "info", e) for e in os.listdir(os.path.join(db, "info"))
+                 if e.rsplit(".", 1)[0] in names]
+        lst = next((os.path.join(db, "info", f"{n}.list") for n in names
+                    if os.path.exists(os.path.join(db, "info", f"{n}.list"))), None)
+        if lst is None:
+            continue
+        for path in read_list(lst):
+            rel = in_root(path)
+            if rel is None or not os.path.lexists(os.path.join(ROOT, rel)):
+                continue
+            full = os.path.join(ROOT, rel)
+            if os.path.isdir(full) and not os.path.islink(full):
+                continue
+            if rel.startswith(("usr/", "opt/")):
+                files.append(rel)
+            elif rel.startswith("etc/"):
+                etc.append(rel)
+            elif rel.startswith("var/"):
+                # /var n'est pas dans la partition racine (mkosi.repart, ExcludeFilesTarget=)
+                continue
+            else:
+                other.append(rel)
+
+    if other:
+        sys.exit(f"split-setup-sysext : fichiers hors de /usr et /etc : {other}")
+
+    copy_to_tree(files + info)
+    for rel in files + info + etc:
+        os.unlink(os.path.join(ROOT, rel))
+    for rel in etc:
+        log(f"supprimé de la racine : /{rel}")
+    log(f"{len(files)} fichiers déplacés dans la sysext")
+
+    # Base dpkg : les stanzas déplacées passent de status à status.d/ccbdos-setup (dpkg-status.service)
+    with open(os.path.join(db, "status")) as f:
+        stanzas = [s for s in f.read().split("\n\n") if s.strip()]
+    keep, out = [], []
+    for s in stanzas:
+        m = re.search(r"^Package: (.*)$", s, re.M)
+        (out if m and m.group(1) in moved else keep).append(s.strip("\n"))
+    with open(os.path.join(db, "status"), "w") as f:
+        f.write("\n\n".join(keep) + "\n")
+    os.makedirs(os.path.join(TREE, DB_REL, "status.d"), exist_ok=True)
+    with open(os.path.join(TREE, DB_REL, "status.d", NAME), "w") as f:
+        f.write("\n\n".join(out) + "\n\n")
+
+    # Fichiers propres à la sysext
+    subprocess.run(["cp", "-a", "--no-target-directory", os.path.join(SRC, "mkosi.installer/setup-sysext/extra"),
+                    TREE], check=True)
+    dst = os.path.join(TREE, ESP_CONF)
+    os.makedirs(os.path.dirname(dst), exist_ok=True)
+    with open(os.path.join(ROOT, ESP_CONF)) as f:
+        conf = f.read()
+    with open(dst, "w") as f:
+        f.write(conf + ESP_COPY)
+
+    # extension-release : même ID que la racine ; SYSEXT_SCOPE=system, l'initrd ne la fusionne pas ;
+    # rechargement de PID 1 : les drop-ins de la sysext (systemd-homed-firstboot) s'appliquent dès ce démarrage
+    osid = dict(re.findall(r"^([A-Z_]+)=\"?([^\"\n]*)\"?$", open(os.path.join(ROOT, "usr/lib/os-release")).read(), re.M))
+    rel_dir = os.path.join(TREE, "usr/lib/extension-release.d")
+    os.makedirs(rel_dir, exist_ok=True)
+    with open(os.path.join(rel_dir, f"extension-release.{NAME}"), "w") as f:
+        f.write(f"ID={osid['ID']}\nIMAGE_VERSION={osid.get('IMAGE_VERSION', '')}\n"
+                "ARCHITECTURE=x86-64\nSYSEXT_SCOPE=system\nEXTENSION_RELOAD_MANAGER=1\n")
+
+
+main()

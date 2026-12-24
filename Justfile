@@ -434,7 +434,7 @@ push keys dest:
         --exclude='*' \
         {{out}}/ {{dest}}
 
-# Paquet construit par just deb dans la branche gnome-setup-ccbdos. Jamais remplacé : les branches qui l'épinglent
+# Paquet construit par just deb dans la branche gnome-setup-ccbdos-v2. Jamais remplacé : les branches qui l'épinglent
 # doivent toujours le trouver. Affiche les lignes de mkosi.prepare
 # Publie un paquet de gnome-setup dans images/packages/gnome-setup/ (compte ccbdos-release)
 [group('release')]
@@ -512,11 +512,11 @@ vm-create mode="firstboot":
                 "firstboot.keymap={{fb_keymap}}" "firstboot.timezone={{fb_timezone}}")
         # Assistants qui attendent une réponse à l'écran et bloquent le démarrage :
         #   systemd-homed-firstboot (desktop) : création d'un compte, bloque console et SSH
-        #   systemd-cryptenroll-firstboot (initrd, /var chiffré) : clé de récupération de /var
+        #   ccbdos-recovery-keys-firstboot : clés de recouvrement de /var et /home
         # Drop-in passé en credential (base64, plusieurs lignes) : l'assistant ne fait rien
         dropin=$(printf '[Service]\nExecStart=\nExecStart=true\n' | base64 -w0)
         creds+=("binary:systemd.unit-dropin.systemd-homed-firstboot.service=$dropin"
-                "binary:systemd.unit-dropin.systemd-cryptenroll-firstboot.service=$dropin")
+                "binary:systemd.unit-dropin.ccbdos-recovery-keys-firstboot.service=$dropin")
     fi
     sysinfo="type=smbios"
     # Préfixe "binary:" : valeur en base64, transmise par io.systemd.credential.binary:
