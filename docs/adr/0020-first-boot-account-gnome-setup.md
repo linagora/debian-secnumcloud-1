@@ -61,8 +61,7 @@ installer copies it to the ESP of the workstation, where it is merged until the 
 
 ## Consequences
 
-- The first boot has no account question on the console. The recovery key of `/var` is still offered there
-  (`systemd-cryptenroll-firstboot`).
+- The first boot has no account question on the console. A volume without recovery key gets one there
+  ([ADR-0025](0025-recovery-keys-after-factory-reset.md)).
 - A workstation installed without the sysext (a `desktop` image without the `usb` option) keeps the console wizard.
 - The FIDO2 enrollment is not tested in a VM: it needs a physical key passed to the VM.
-- Follow-up: the recovery key page of gnome-setup for `/var`.

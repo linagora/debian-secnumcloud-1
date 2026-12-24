@@ -39,3 +39,4 @@ An ADR is never deleted: if it is replaced, its status becomes **Superseded by A
 | [0020](0020-first-boot-account-gnome-setup.md) | First boot account created by gnome-setup in the GDM initial-setup session | Proposed |
 | [0022](0022-single-partition-scheme.md) | One partition scheme, `/home` on its own partition | Proposed |
 | [0023](0023-recovery-keys-at-installation.md) | TPM2 and recovery keys of /var and /home set at installation | Proposed |
+| [0025](0025-recovery-keys-after-factory-reset.md) | Recovery keys shown at the first boot after a factory reset | Proposed |

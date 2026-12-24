@@ -6,6 +6,8 @@
 
 set -eu -o pipefail
 
+. /usr/lib/ccbdos/show-recovery-keys.sh
+
 for arg; do
     case "$arg" in
         -h|--help|--version) exec systemd-sysinstall "$@" ;;
@@ -25,25 +27,5 @@ if ! keys="$(ccbdos-recovery-keys)"; then
     exit 1
 fi
 
-# Écran vidé, messages du noyau et de PID 1 coupés : les clés restent seules à l'écran jusqu'à la confirmation.
 # La clé USB peut être retirée dès maintenant : ensuite, seulement des commandes internes de bash
-read -r level _ </proc/sys/kernel/printk
-echo 1 >/proc/sys/kernel/printk
-kill -s RTMIN+21 1
-restore() { echo "$level" >/proc/sys/kernel/printk; kill -s RTMIN+20 1; }
-trap restore EXIT
-
-printf '\033[H\033[2J\033[3J'
-echo "INSTALLATION DONE - SAVE THE TWO RECOVERY KEYS"
-echo
-echo "The TPM2 opens /var and /home at each boot, without input. If it refuses (firmware update, Secure Boot"
-echo "change), each recovery key opens its volume. They are shown only once: keep them away from the workstation."
-echo
-while read -r volume key; do
-    printf '  /%-5s \033[1m%s\033[0m\n\n' "$volume" "$key"
-done <<<"$keys"
-echo "Remove the USB drive."
-answer=
-until [[ "$answer" == yes ]]; do
-    read -rp "Type 'yes' once both keys are saved: " answer
-done
+show_recovery_keys "INSTALLATION DONE" "Remove the USB drive." "$keys"

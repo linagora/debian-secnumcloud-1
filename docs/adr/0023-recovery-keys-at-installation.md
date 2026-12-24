@@ -45,10 +45,10 @@ Option 3.
 
 ## Consequences
 
-- `systemd-cryptenroll-firstboot` asks nothing on an installed workstation: it stops when a recovery key exists.
+- The first boot of an installed workstation asks nothing: both volumes have a recovery key.
 - The administrator has two keys to store for each workstation.
 - If the enrollment fails, the installation is reported as failed.
 - An installation interrupted before the enrollment leaves a disk that boots without recovery key, and with a slot whose key is lost. It must be installed again.
-- A factory reset creates new volumes without recovery key. The console then offers one for `/var` only.
+- A factory reset creates new volumes without recovery key: see [ADR-0025](0025-recovery-keys-after-factory-reset.md).
 - The keys are in memory in clear during the installation and are not erased explicitly. A warm reboot keeps the memory powered, so traces can remain after it. The administrator powers the workstation off before handing it over. The installers keep the reboot: reading these traces requires access to the machine just after its installation, while the administrator still has it.
 - PCR 7 must be the same on the drive and on the workstation: Secure Boot must be active, with the project keys, during the installation.

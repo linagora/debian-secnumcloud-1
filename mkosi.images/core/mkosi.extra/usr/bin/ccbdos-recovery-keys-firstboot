@@ -1,0 +1,28 @@
+#!/bin/bash
+# Premier démarrage : donne une clé de recouvrement à /var et à /home s'ils n'en ont pas, après une remise à
+# zéro ou avec une image brute (ADR-0025). Un poste installé avec la clé USB a déjà les siennes (ADR-0023).
+
+set -eu -o pipefail
+
+. /usr/lib/ccbdos/show-recovery-keys.sh
+
+# Présent tant que les clés ne sont pas confirmées : après une coupure, elles sont remplacées et montrées de nouveau
+pending=/var/lib/ccbdos/recovery-keys-pending
+
+if [[ ! -e "$pending" ]] && ccbdos-recovery-keys --check; then
+    exit 0
+fi
+
+mkdir -p "${pending%/*}"
+: >"$pending"
+sync "$pending"
+
+if ! keys="$(ccbdos-recovery-keys --tpm2)"; then
+    echo
+    echo "The recovery keys could not be enrolled. Tell the administrator: if the TPM2 refuses, the data is lost."
+    read -rp "Press Enter to continue without recovery keys. " || true
+    exit 1
+fi
+
+show_recovery_keys "NEW DISK VOLUMES" "Give both keys to the administrator of the workstation." "$keys"
+rm -f "$pending"
