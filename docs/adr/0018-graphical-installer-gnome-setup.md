@@ -60,8 +60,9 @@ configures the network and the timezone.
 
 ## Decision
 
-Option 1. The drive runs a fork of gnome-setup, based on the `utah` branch, with the pages of the installer:
-language, keyboard, timezone, disk, confirmation, partition scheme, install.
+Option 1. The drive runs a fork of gnome-setup, based on the upstream GNOME `main` at commit `96acda0`, with the code
+fixes of the `utah` branch of [hanthor/gnome-setup](https://github.com/hanthor/gnome-setup) and the CCBDos patches.
+Its pages: language, keyboard, timezone, disk, confirmation, partition scheme, install.
 
 - The `systemd-homed` account is created at the first boot of the workstation by `systemd-homed-firstboot`. Without
   input from the installer, it asks the person who receives the workstation. The installer can instead pass
