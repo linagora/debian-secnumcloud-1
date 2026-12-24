@@ -1,0 +1,12 @@
+# Clés de recouvrement de /var et /home après une remise à zéro, pour gnome-setup (ADR-0026)
+# Démarré par la page des clés de gnome-setup (règle polkit du paquet). Unité root : systemd-cryptenroll refuse les
+# clients Varlink non root. Remplace les clés affichées mais pas confirmées ; la session les lit dans /run, en mémoire
+[Unit]
+Description=Enroll New Recovery Keys for the Setup Session
+# Clés confirmées : plus personne ne peut en demander d'autres par cette unité
+AssertPathExists=/var/lib/ccbdos/recovery-keys-pending
+
+[Service]
+Type=oneshot
+ExecStartPre=rm -f /run/ccbdos/recovery-keys
+ExecStart=ccbdos-recovery-keys --tpm2 --output=/run/ccbdos/recovery-keys --owner=gnome-initial-setup

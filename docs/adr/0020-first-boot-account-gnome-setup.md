@@ -16,7 +16,7 @@ runs `adduser` and fails on the read-only `/etc`. gnome-setup, the installer of 
 ([ADR-0018](0018-graphical-installer-gnome-setup.md)), already runs in the GDM `gnome-initial-setup` session. GDM opens
 this session when no account exists.
 
-The workstation root is the root of the drive. gnome-setup is in a sysext of the drive, not in that root.
+The workstation root is the root of the drive, with gnome-setup in it ([ADR-0026](0026-graphical-assistant-after-factory-reset.md)).
 
 ## Considered options
 
@@ -56,12 +56,8 @@ Option 1.
 - The `gnome-initial-setup` session refuses to log out, so `gnome-session` waits 90 s when it is stopped. A drop-in
   sets `TimeoutStopSec=5s` on `gnome-session-manager@gnome-initial-setup.service`.
 
-gnome-setup is in the sysext `ccbdos-setup` of the drive ([ADR-0019](0019-installer-bundle-drive-only.md)). The
-installer copies it to the ESP of the workstation, where it is merged until the marker exists.
-
 ## Consequences
 
-- The first boot has no account question on the console. A volume without recovery key gets one there
-  ([ADR-0025](0025-recovery-keys-after-factory-reset.md)).
-- A workstation installed without the sysext (a `desktop` image without the `usb` option) keeps the console wizard.
+- The first boot has no account question on the console. If the volumes have no recovery key, gnome-setup shows new ones
+  at a first boot of their own, before this one ([ADR-0026](0026-graphical-assistant-after-factory-reset.md)).
 - The FIDO2 enrollment is not tested in a VM: it needs a physical key passed to the VM.

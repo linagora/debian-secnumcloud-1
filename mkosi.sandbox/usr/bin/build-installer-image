@@ -4,8 +4,8 @@
 # - /EFI/Linux/ : l'UKI de la clé (profils live et install en plus), signée par la même clé Secure Boot
 # - /EFI/CCBDos-station/ : l'UKI du poste, hors du menu, installée par ccbdos-sysinstall
 # - /loader/loader.conf : menu affiché
-# - /loader/extensions/ccbdos-setup.sysext.raw : sysext de gnome-setup (desktop, ADR-0019), image signée de l'arbre
-#   que split-setup-sysext a sorti de la racine ; chargée par systemd-stub, copiée par ccbdos-setup-sysext.service
+# - /loader/extensions/ccbdos-setup.sysext.raw : sysext des droits d'installation de gnome-setup (desktop, ADR-0026),
+#   image signée de l'arbre préparé par mkosi.finalize ; chargée par systemd-stub, copiée par ccbdos-setup-sysext.service
 # Sortie : <image>_<v>_<arch>.usb.raw.zst, décompressé par just burn et just vm-usb.
 
 set -eu -o pipefail

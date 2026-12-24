@@ -1,6 +1,7 @@
 #!/bin/bash
 # Premier démarrage : donne une clé de recouvrement à /var et à /home s'ils n'en ont pas, après une remise à
 # zéro ou avec une image brute (ADR-0025). Un poste installé avec la clé USB a déjà les siennes (ADR-0023).
+# --graphical (desktop, 10-graphical.conf) : pose seulement le marqueur, gnome-setup crée et affiche les clés (ADR-0026)
 
 set -eu -o pipefail
 
@@ -16,6 +17,8 @@ fi
 mkdir -p "${pending%/*}"
 : >"$pending"
 sync "$pending"
+
+[[ "${1:-}" != --graphical ]] || exit 0
 
 if ! keys="$(ccbdos-recovery-keys --tpm2)"; then
     echo

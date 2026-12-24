@@ -78,6 +78,13 @@ reset)
     systemctl cat ccbdos-recovery-keys-firstboot.service >/dev/null
     if ccbdos-recovery-keys --check; then echo "clés de recouvrement avant l'écran"; exit 1; fi
 
+    # desktop (ADR-0026) : sans marqueur, la session ne peut pas demander de clés ; l'unité pose le marqueur sans créer
+    # de clé. La page de gnome-setup est testée à la main : l'image test a déjà un compte, GDM n'ouvre pas l'assistant
+    if systemctl start ccbdos-recovery-keys-show.service; then echo "clés données sans marqueur"; exit 1; fi
+    ccbdos-recovery-keys-firstboot --graphical </dev/null
+    [ -e "$pending" ]
+    if ccbdos-recovery-keys --check; then echo "clé créée par --graphical"; exit 1; fi
+
     # Coupure avant la confirmation : l'écran revient avec d'autres clés, les premières n'ouvrent plus rien
     ecran "" >"$state/cles-1"
     [ "$(wc -l <"$state/cles-1")" = 2 ]

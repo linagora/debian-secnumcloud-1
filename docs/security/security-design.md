@@ -144,7 +144,9 @@ The first four partitions are produced by the build (`mkosi.repart/`). `systemd-
 
 The installer adds the recovery keys and shows them once to the administrator. It opens the new volumes with a random key kept in memory, then removes it from the disk ([ADR-0023](../adr/0023-recovery-keys-at-installation.md)). The drive cannot open the volumes of a workstation: its UKI profiles carry no PCR 11 signature.
 
-A factory reset creates new volumes. The next boot shows their recovery keys on the console, to whoever is at the machine. The administrator is expected to do the reset, but nothing enforces it ([ADR-0025](../adr/0025-recovery-keys-after-factory-reset.md)).
+A factory reset creates new volumes. The next boot shows their recovery keys to whoever is at the machine. The administrator is expected to do the reset, but nothing enforces it ([ADR-0025](../adr/0025-recovery-keys-after-factory-reset.md)). On `desktop`, the workstation powers off once the keys are confirmed. The user creates their account at the next boot and can neither read nor replace the keys.
+
+gnome-setup, which shows these keys and creates the account, is in the root of the workstation. It cannot install a system there: the polkit rule that allows it is in an extension of the USB drive only ([ADR-0026](../adr/0026-graphical-assistant-after-factory-reset.md)).
 
 The root is not encrypted, unlike the wording of section 3.3 of the specification: its content is public, and `systemd-sysupdate` cannot write to an encrypted slot. The TPM2 releases the key only if PCR 7 (Secure Boot state and keys) is unchanged and PCR 11 (the UKI) carries a signature by the project key, see [ADR-0009](../adr/0009-tpm2-pcr-policy.md).
 

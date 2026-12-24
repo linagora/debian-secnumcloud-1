@@ -8,10 +8,19 @@
 
 set -eu -o pipefail
 
-# Clé d'installation desktop : gnome-setup sort de la racine dans la sysext ccbdos-setup (ADR-0019), avant les
-# redirections de /etc et la base dpkg de l'image
+# Clé d'installation desktop : arbre de la sysext ccbdos-setup, la règle polkit qui autorise gnome-setup à installer un
+# système (ADR-0026). Il n'entre pas dans la racine : build-installer-image en fait une image signée, posée sur la clé
 if [[ " ${PROFILES:-} " == *" usb "* && " ${PROFILES:-} " == *" desktop "* ]]; then
-    split-setup-sysext
+    tree="$OUTPUTDIR/ccbdos-setup.tree"
+    rm -rf "$tree"
+    mkdir -p "$tree/usr/lib/extension-release.d"
+    cp -r --no-preserve=ownership "$SRCDIR/mkosi.installer/setup-sysext/extra/." "$tree/"
+    # Même ID que la racine ; SYSEXT_SCOPE=system : l'initrd ne la fusionne pas
+    {
+        grep -E '^(ID|IMAGE_VERSION)=' "$BUILDROOT/usr/lib/os-release"
+        echo ARCHITECTURE=x86-64
+        echo SYSEXT_SCOPE=system
+    } >"$tree/usr/lib/extension-release.d/extension-release.ccbdos-setup"
 fi
 
 finalize-etc

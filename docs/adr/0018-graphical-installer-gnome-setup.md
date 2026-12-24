@@ -96,4 +96,4 @@ Creating the account with gnome-initial-setup at the first boot of the workstati
   the CryptEnroll socket opened to the session user (Debian ships it with `SocketMode=0644`). To revisit later.
 - The GNOME Shell JIT, shared by the installer session and the workstation, is an IPE question of its own, not
   related to this choice.
-- Where the installer files live, and why the installer user is not on the workstation: [ADR-0019](0019-installer-bundle-drive-only.md).
+- Where the installer files live, and why the workstation has gnome-setup without the rights to install a system: [ADR-0026](0026-graphical-assistant-after-factory-reset.md).

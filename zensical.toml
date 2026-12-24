@@ -76,6 +76,7 @@ nav = [
             "adr/0022-single-partition-scheme.md",
             "adr/0023-recovery-keys-at-installation.md",
             "adr/0025-recovery-keys-after-factory-reset.md",
+            "adr/0026-graphical-assistant-after-factory-reset.md",
         ] },
     ] },
     { "R&D journal" = [

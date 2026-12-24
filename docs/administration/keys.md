@@ -71,7 +71,7 @@ any UKI with the same Secure Boot state unlocks it.
 
 ## Add a recovery key
 
-The installer adds one to each volume. After a factory reset, or with a raw image, the first boot does it on the console.
+The installer adds one to each volume. After a factory reset, or with a raw image, the first boot does it, in gnome-setup (`desktop`) or on the console.
 Use this command if a volume has a TPM2 slot only, for example a VM created with `just vm-create no-firstboot`.
 The TPM2 unlocks the volume, then `systemd-cryptenroll` adds a slot with a generated key.
 

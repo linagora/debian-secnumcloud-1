@@ -1,0 +1,31 @@
+// Droits d'installer un système, pour la session de gnome-setup (ADR-0026). Ce fichier est seulement dans la sysext
+// ccbdos-setup de la clé USB : la racine, donc le poste installé, ne l'a pas.
+// ccbdos.installer : seconde barrière, sur la ligne de commande de l'UKI signée de la clé (profil install-gui).
+
+function isInstaller() {
+    try {
+        polkit.spawn(["/usr/bin/grep", "-qw", "ccbdos.installer", "/proc/cmdline"]);
+        return true;
+    } catch (error) {
+        return false;
+    }
+}
+
+polkit.addRule(function(action, subject) {
+    var allowed = action.id == "io.systemd.sysinstall.Run" ||
+        action.id == "io.systemd.sysinstall.ListCandidateDevices" ||
+        action.id == "io.systemd.cryptenroll.enroll" ||
+        action.id == "io.systemd.cryptenroll.list-slots" ||
+        // Clés de recouvrement du disque installé (ADR-0023)
+        (action.id == "org.freedesktop.systemd1.manage-units" &&
+         action.lookup("verb") == "start" &&
+         /^ccbdos-recovery-keys@[^\/]+\.service$/.test(action.lookup("unit")));
+    if (!allowed)
+        return undefined;
+
+    // Le compte, pas son groupe : seule la session de GDM
+    if (subject.user != "gnome-initial-setup" || !subject.active || !subject.local)
+        return undefined;
+
+    return isInstaller() ? polkit.Result.YES : undefined;
+});
