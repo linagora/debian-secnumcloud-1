@@ -144,8 +144,43 @@ longer linked from `/etc`, and are found again if the bundle is enabled again. T
 rm -r /var/etc/gdb
 ```
 
+## Manage bundles from the desktop
+
+On the `desktop` target, the **Bundles** application (`ccbdos-bundles`, in the GNOME application grid) adds and
+removes a bundle without a root account ([ADR-0021](../adr/0021-bundle-management-desktop-app.md)). It lists the
+bundles of the image with their state: not installed, added (active after restart), active, removed (inactive
+after restart). A banner asks for a restart when a change is pending, as the merge happens at boot only.
+
+The application has no privilege. **Add** and **Remove** start the units `ccbdos-bundle-enable@<bundle>.service`
+and `ccbdos-bundle-disable@<bundle>.service`, which run the commands of the two sections above. A polkit rule
+(`/usr/share/polkit-1/rules.d/10-ccbdos-bundles.rules`) lets a local user with an active session start these
+two units only, after typing their own password. The same units work from a terminal:
+
+```sh
+systemctl start ccbdos-bundle-enable@devel.service     # asks the password of the user
+journalctl -u ccbdos-bundle-enable@devel.service       # output of the operation
+```
+
+`enable` downloads the bundle at the version of the running image (`systemd-sysupdate update %A`), so it never
+installs a newer root.
+
+`enable` is refused when the free space of `/var` is below the size of the bundle plus a reserve of 512 MiB, kept
+for the journal and the services ([ADR-0024](../adr/0024-bundle-size-check.md)). Nothing is enabled or downloaded,
+and the application shows the space needed and the space free. The sizes are written in the image at build time:
+
+```sh
+cat /usr/lib/ccbdos/bundle-sizes/devel          # bytes, devel and devel-config
+/usr/lib/ccbdos/check-var-space devel; echo $?  # 0: fits, 1: refused, 255: error
+```
+
+systemd skips a refused unit without marking it as failed, so `systemctl start` returns 0: the reason is in the
+journal of the unit.
+
 ## Limits
 
+- An A/B update also downloads the enabled bundles at the new version, next to the current ones. The running image
+  does not know their size: the free space is not checked, and the update can fill `/var`. The same applies to
+  `systemd-sysupdate update` run by root.
 - One image refused by the image policy makes the whole merge fail: at boot, no bundle is merged until
   it is removed (`systemd-sysext list` shows it).
 - `systemd-sysext` does not check that a bundle has the version of the root. After a fallback to the

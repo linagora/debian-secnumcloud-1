@@ -1,0 +1,90 @@
+#!/bin/sh
+set -eu
+# Application Bundles (ADR-0021) : binaire présent, outils de build absents, unités et règle polkit
+# chargées, ajout refusé si /var manque de place et accepté sinon, retrait d'un bundle par l'unité,
+# et un utilisateur sans droits ne peut rien d'autre
+. "$(dirname "$0")/lib.sh"
+
+cleanup() {
+    rm -f /var/lib/extensions/devel.raw /var/lib/extensions.d/devel_test.raw /var/tmp/remplissage
+    rm -f /var/lib/extensions.d/devel_*.raw /var/lib/confexts/devel-config.raw /var/lib/confexts.d/devel-config_*.raw
+    rm -rf /etc/sysupdate.d/devel.feature.d /run/sysupdate.d
+}
+trap cleanup EXIT
+
+# Le binaire et son lanceur sont dans l'image, sans paquet dpkg
+command -v ccbdos-bundles
+[ -f /usr/share/applications/org.ccbdos.Bundles.desktop ]
+
+# Aucun outil de compilation : ils restent dans l'overlay de build
+if dpkg -l | awk '$1 == "ii" && ($2 ~ /^(gcc|meson|ninja-build|pkgconf)(:|$)/ || $2 ~ /-dev(:|$)/) {print $2}' | grep .; then
+    echo "outil de compilation dans l'image"
+    exit 1
+fi
+
+# Les unités existent ; %A est remplacé par la version de l'image
+systemctl cat ccbdos-bundle-enable@devel.service ccbdos-bundle-disable@devel.service >/dev/null
+systemctl show -p ExecStart ccbdos-bundle-enable@devel.service | grep -q "update $(image_version)"
+
+# polkitd démarre à la demande et charge la règle sans erreur
+pkcheck --action-id org.freedesktop.systemd1.manage-units --process $$ || true
+[ -f /usr/share/polkit-1/rules.d/10-ccbdos-bundles.rules ]
+systemctl is-active polkit.service
+journalctl -b -u polkit.service --no-pager
+if journalctl -b -u polkit.service --no-pager | grep -iE "error|exception"; then
+    echo "erreur de polkit au chargement des règles"
+    exit 1
+fi
+
+# Ajout refusé si le bundle ne tient pas dans /var (ADR-0024) : ni activé, ni téléchargé, unité pas
+# en échec. Il reste la réserve et la moitié du bundle : un seuil sans la taille laisserait passer.
+rm -rf /etc/sysupdate.d/devel.feature.d
+size=$(cat /usr/lib/ccbdos/bundle-sizes/devel)
+reserve=$(cat /usr/lib/ccbdos/var-reserve)
+[ "$size" -gt 1000000 ]
+/usr/lib/ccbdos/check-var-space devel
+avail=$(df --output=avail --block-size=1 /var | tail -n 1)
+fallocate -l "$((avail - reserve - size / 2))" /var/tmp/remplissage
+systemctl start ccbdos-bundle-enable@devel.service
+[ ! -e /etc/sysupdate.d/devel.feature.d ]
+[ ! -L /var/lib/extensions/devel.raw ]
+journalctl --sync
+journalctl -b -u ccbdos-bundle-enable@devel.service --no-pager | grep "not enough free space in /var"
+rm /var/tmp/remplissage
+
+# Ajout accepté quand le bundle tient de peu : la réserve et deux fois sa taille. Mêmes transferts
+# que l'image, avec le partage pour source (voir ab-update) ; la signature reste vérifiée.
+share current
+mkdir -p /run/sysupdate.d
+url=$(sed -n 's|^Path=\(https://.*\)|\1|p' /usr/lib/sysupdate.d/20-uki.transfer)
+for f in /usr/lib/sysupdate.d/*.transfer; do
+    sed -e "s|^Path=$url|Path=file:///run/ccbd/current/|" \
+        -e 's|^MatchPattern=%M_@v_%a|MatchPattern=%M-test_@v_%a|' "$f" >"/run/sysupdate.d/${f##*/}"
+done
+sync
+avail=$(df --output=avail --block-size=1 /var | tail -n 1)
+fallocate -l "$((avail - reserve - size * 2))" /var/tmp/remplissage
+systemctl start ccbdos-bundle-enable@devel.service
+rm /var/tmp/remplissage
+[ "$(readlink -f /var/lib/extensions/devel.raw)" = "/var/lib/extensions.d/devel_$(image_version).raw" ]
+[ -e /var/lib/confexts/devel-config.raw ]
+# La taille inscrite dans l'image est celle des fichiers téléchargés
+installed=$(cat /var/lib/extensions.d/devel_*.raw /var/lib/confexts.d/devel-config_*.raw | wc -c)
+[ "$installed" = "$size" ]
+
+# Retrait : l'unité supprime le lien et les images du bundle
+touch /var/lib/extensions.d/devel_test.raw
+systemctl start ccbdos-bundle-disable@devel.service
+[ ! -e /var/lib/extensions/devel.raw ]
+[ ! -L /var/lib/extensions/devel.raw ]
+[ ! -e /var/lib/extensions.d/devel_test.raw ]
+
+# Un utilisateur sans droits ne démarre pas une autre unité et n'écrit pas dans les extensions
+if runuser -u nobody -- systemctl start ssh.service; then
+    echo "nobody a démarré ssh.service"
+    exit 1
+fi
+if runuser -u nobody -- touch /var/lib/extensions/intrus.raw; then
+    echo "nobody écrit dans /var/lib/extensions"
+    exit 1
+fi

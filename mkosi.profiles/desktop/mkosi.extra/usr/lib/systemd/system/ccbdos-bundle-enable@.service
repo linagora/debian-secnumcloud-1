@@ -1,0 +1,20 @@
+# Active le bundle %i et le télécharge à la version de l'image qui tourne.
+# Démarré par ccbdos-bundles, après autorisation polkit (voir ADR-0021).
+# %A : version de l'image (IMAGE_VERSION), pour ne jamais installer une racine plus récente.
+
+[Unit]
+Description=Enable the %i bundle
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+# Refus si le bundle ne tient pas dans /var (ADR-0024) : rien n'est activé ni téléchargé, et
+# l'unité n'est pas en échec
+ExecCondition=/usr/lib/ccbdos/check-var-space %i
+ExecStart=/usr/lib/systemd/systemd-sysupdate enable-feature %i
+ExecStart=/usr/lib/systemd/systemd-sysupdate update %A
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+RestrictSUIDSGID=yes

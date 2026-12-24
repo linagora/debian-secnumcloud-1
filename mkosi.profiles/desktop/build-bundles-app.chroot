@@ -1,0 +1,13 @@
+#!/bin/bash
+# Compile et installe ccbdos-bundles (ADR-0021). Lancé par mkosi dans l'overlay de build, où
+# meson, gcc et les paquets -dev sont installés (BuildPackages=) : seuls les fichiers installés
+# dans $DESTDIR entrent dans l'image. Sources dans $SRCDIR/ccbdos-bundles : $SRCDIR est le dépôt,
+# monté par défaut (ne pas définir BuildSources= : il s'applique aussi à core et casse ses finalize).
+set -euo pipefail
+
+# $BUILDDIR n'existe que si BuildDirectory= est configuré : dossier temporaire sinon
+builddir="${BUILDDIR:-$(mktemp -d)}"
+
+meson setup --wipe "$builddir" "$SRCDIR/ccbdos-bundles" --prefix=/usr --buildtype=release
+meson compile -C "$builddir"
+meson install -C "$builddir" --destdir "$DESTDIR"

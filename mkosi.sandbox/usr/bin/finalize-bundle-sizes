@@ -1,0 +1,38 @@
+#!/bin/bash
+# SPDX-License-Identifier: LGPL-2.1-or-later
+
+# Écrit dans l'image la taille décompressée de chaque bundle, en octets :
+# /usr/lib/ccbdos/bundle-sizes/<bundle> (ADR-0024). La confext <nom>-config est comptée avec la
+# sysext <nom>, téléchargées ensemble. Lancé par mkosi.finalize de l'image disque, que mkosi
+# construit après les bundles : leurs sorties sont déjà dans mkosi.output/.
+
+set -eu -o pipefail
+
+main() {
+    local conf name bundle raw size dir
+    local -A sizes=()
+
+    for conf in "$SRCDIR"/mkosi.images/*/mkosi.conf; do
+        name="$(basename "$(dirname "$conf")")"
+        case "$(sed -n 's/^Format=//p' "$conf")" in
+        sysext | confext) ;;
+        *) continue ;;
+        esac
+
+        raw="$SRCDIR/mkosi.output/${name}_$IMAGE_VERSION.raw.zst"
+        [[ -f "$raw" ]] || { echo "finalize-bundle-sizes : $raw absent" >&2; exit 1; }
+        size="$(zstd -dc "$raw" | wc -c)"
+
+        bundle="${name%-config}"
+        sizes[$bundle]=$((${sizes[$bundle]:-0} + size))
+    done
+
+    dir="$BUILDROOT/usr/lib/ccbdos/bundle-sizes"
+    mkdir -p "$dir"
+    for bundle in "${!sizes[@]}"; do
+        echo "${sizes[$bundle]}" >"$dir/$bundle"
+        echo "finalize-bundle-sizes : $bundle : ${sizes[$bundle]} octets"
+    done
+}
+
+main "$@"
