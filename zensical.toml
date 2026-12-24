@@ -73,6 +73,7 @@ nav = [
             "adr/0018-graphical-installer-gnome-setup.md",
             "adr/0019-installer-bundle-drive-only.md",
             "adr/0021-bundle-management-desktop-app.md",
+            "adr/0024-bundle-size-check.md",
         ] },
     ] },
     { "R&D journal" = [

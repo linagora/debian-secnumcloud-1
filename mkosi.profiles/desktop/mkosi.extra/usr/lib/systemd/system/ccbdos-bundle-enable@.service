@@ -9,6 +9,9 @@ After=network-online.target
 
 [Service]
 Type=oneshot
+# Refus si le bundle ne tient pas dans /var (ADR-0024) : rien n'est activé ni téléchargé, et
+# l'unité n'est pas en échec
+ExecCondition=/usr/lib/ccbdos/check-var-space %i
 ExecStart=/usr/lib/systemd/systemd-sysupdate enable-feature %i
 ExecStart=/usr/lib/systemd/systemd-sysupdate update %A
 NoNewPrivileges=yes

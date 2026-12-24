@@ -164,8 +164,23 @@ journalctl -u ccbdos-bundle-enable@devel.service       # output of the operation
 `enable` downloads the bundle at the version of the running image (`systemd-sysupdate update %A`), so it never
 installs a newer root.
 
+`enable` is refused when the free space of `/var` is below the size of the bundle plus a reserve of 512 MiB, kept
+for the journal and the services ([ADR-0024](../adr/0024-bundle-size-check.md)). Nothing is enabled or downloaded,
+and the application shows the space needed and the space free. The sizes are written in the image at build time:
+
+```sh
+cat /usr/lib/ccbdos/bundle-sizes/devel          # bytes, devel and devel-config
+/usr/lib/ccbdos/check-var-space devel; echo $?  # 0: fits, 1: refused, 255: error
+```
+
+systemd skips a refused unit without marking it as failed, so `systemctl start` returns 0: the reason is in the
+journal of the unit.
+
 ## Limits
 
+- An A/B update also downloads the enabled bundles at the new version, next to the current ones. The running image
+  does not know their size: the free space is not checked, and the update can fill `/var`. The same applies to
+  `systemd-sysupdate update` run by root.
 - One image refused by the image policy makes the whole merge fail: at boot, no bundle is merged until
   it is removed (`systemd-sysext list` shows it).
 - `systemd-sysext` does not check that a bundle has the version of the root. After a fallback to the

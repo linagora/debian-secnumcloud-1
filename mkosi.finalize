@@ -16,3 +16,6 @@ finalize-dpkg
 
 # server de maj
 finalize-update-source
+
+# taille de chaque bundle, lue avant un ajout (ADR-0024)
+finalize-bundle-sizes

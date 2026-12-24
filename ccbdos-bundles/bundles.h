@@ -13,6 +13,7 @@ typedef struct {
     char *name;
     gboolean enabled; /* lien /var/lib/extensions/<name>.raw présent */
     gboolean merged;  /* fusionné dans /usr depuis le dernier boot */
+    guint64 size;     /* octets une fois décompressé, 0 si inconnue */
 } Bundle;
 
 /* Liste triée des bundles proposés par l'image (tableau de Bundle*). */

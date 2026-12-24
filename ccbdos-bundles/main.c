@@ -85,7 +85,13 @@ static GtkWidget *make_row(App *app, const Bundle *bundle)
     GtkWidget *button = gtk_button_new_with_label(bundle->enabled ? "Remove" : "Add");
 
     adw_preferences_row_set_title(ADW_PREFERENCES_ROW(row), bundle->name);
-    adw_action_row_set_subtitle(ADW_ACTION_ROW(row), state_label(bundle));
+    if (bundle->size) {
+        g_autofree char *size = g_format_size_full(bundle->size, G_FORMAT_SIZE_IEC_UNITS);
+        g_autofree char *subtitle = g_strdup_printf("%s (%s)", state_label(bundle), size);
+        adw_action_row_set_subtitle(ADW_ACTION_ROW(row), subtitle);
+    } else {
+        adw_action_row_set_subtitle(ADW_ACTION_ROW(row), state_label(bundle));
+    }
 
     gtk_widget_set_valign(button, GTK_ALIGN_CENTER);
     g_object_set_data_full(G_OBJECT(button), "bundle", g_strdup(bundle->name), g_free);

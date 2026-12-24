@@ -37,3 +37,4 @@ An ADR is never deleted: if it is replaced, its status becomes **Superseded by A
 | [0018](0018-graphical-installer-gnome-setup.md) | Graphical installer with gnome-setup, homed account passed as a credential | Proposed |
 | [0019](0019-installer-bundle-drive-only.md) | Graphical installer in a bundle present on the drive only | Proposed |
 | [0021](0021-bundle-management-desktop-app.md) | Bundle management from a GNOME application, through systemd units and polkit | Proposed |
+| [0024](0024-bundle-size-check.md) | Refuse a bundle that does not fit in /var, with sizes recorded at build time | Proposed |
