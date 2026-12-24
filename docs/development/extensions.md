@@ -72,18 +72,20 @@ just build cloudimg,dev
 `/usr` only, so these files are lost on the workstation. The build fails and lists each file. For `monitoring`:
 
 ```text
-ERREUR : /etc/passwd : 'prometheus' ajouté par un paquet du bundle, sans fiche userdb
-ERREUR : /etc/group : 'prometheus' ajouté par un paquet du bundle, sans fiche userdb
-  Lancer generate-userdb dans mkosi.images/<bundle>/mkosi.postinst (voir devel).
-ERREUR : /etc/default/prometheus-node-exporter, ajouté par un paquet du bundle, serait perdu
-  Pour la garder modifiable : 'C! /var/etc/default/prometheus-node-exporter' dans 01-var-etc-monitoring.conf.
-  Pour accepter la perte : 'default/prometheus-node-exporter' et sa raison dans mkosi.images/monitoring/etc-drop.conf.
-ERREUR : /etc/systemd/system/multi-user.target.wants/prometheus-node-exporter.service, ajouté par un paquet du bundle, serait perdu
-  Unité activée par le postinst : 'Upholds=prometheus-node-exporter.service' dans usr/lib/systemd/system/multi-user.target.d/10-monitoring-sysext.conf (mkosi.extra du bundle, voir monitoring).
-  Pour accepter la perte : 'systemd/system/multi-user.target.wants/prometheus-node-exporter.service' et sa raison dans mkosi.images/monitoring/etc-drop.conf.
-ERREUR : /etc/init.d/prometheus-node-exporter, ajouté par un paquet du bundle, serait perdu
+ERROR: /etc/passwd: 'prometheus' added by a package of the bundle, without a userdb record
+ERROR: /etc/group: 'prometheus' added by a package of the bundle, without a userdb record
+  Run generate-userdb in mkosi.images/<bundle>/mkosi.postinst (see devel).
+ERROR: /etc/default/prometheus-node-exporter, added by a package of the bundle, would be lost
+  To keep it writable: 'C! /var/etc/default/prometheus-node-exporter' in 01-var-etc-monitoring.conf.
+  To accept the loss: 'default/prometheus-node-exporter' and its reason in mkosi.images/monitoring/etc-drop.conf.
+ERROR: /etc/systemd/system/multi-user.target.wants/prometheus-node-exporter.service, added by a package of the bundle, would be lost
+  Unit enabled by the postinst: 'Upholds=prometheus-node-exporter.service' in usr/lib/systemd/system/multi-user.target.d/10-monitoring-sysext.conf (mkosi.extra of the bundle, see monitoring).
+  To accept the loss: 'systemd/system/multi-user.target.wants/prometheus-node-exporter.service' and its reason in mkosi.images/monitoring/etc-drop.conf.
+ERROR: /etc/init.d/prometheus-node-exporter, added by a package of the bundle, would be lost
+  SysV script or link, not used with systemd: drop it.
+  To accept the loss: 'init.d/prometheus-node-exporter' and its reason in mkosi.images/monitoring/etc-drop.conf.
 ...
-ERREUR : /etc/adduser.conf, ajouté par un paquet du bundle, serait perdu
+ERROR: /etc/adduser.conf, added by a package of the bundle, would be lost
 ...
 ‣ [monitoring] "/work/finalize" returned non-zero exit code 1.
 ```
@@ -178,7 +180,7 @@ The name `<name>-config` is required: `finalize-sysupdate` puts the confext in t
 The build then prints the redirection:
 
 ```text
-finalize-extension-etc : /etc/default/prometheus-node-exporter -> /var/etc/default/prometheus-node-exporter
+finalize-extension-etc: /etc/default/prometheus-node-exporter -> /var/etc/default/prometheus-node-exporter
 ```
 
 At boot, `systemd-tmpfiles` copies the default contents to `/var/etc/<entry>` if it is missing. The copy is
@@ -197,8 +199,6 @@ rc0.d/K01prometheus-node-exporter
 # logrotate is not installed: the service logs to the journal
 logrotate.d/prometheus-node-exporter
 ```
-
-For `rc?.d/` and `init.d/`, the error suggests a `C!` line: drop them instead.
 
 ## 5. Directories in `/var`
 
@@ -375,8 +375,8 @@ just test
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| `ERREUR : /etc/passwd : '<user>' ... sans fiche userdb` | no `mkosi.postinst` running `generate-userdb` | [step 3](#3-system-users) |
-| `ERREUR : /etc/<file> ... serait perdu` | file neither redirected nor dropped | [step 4](#4-etc-files) |
+| `ERROR: /etc/passwd: '<user>' ... without a userdb record` | no `mkosi.postinst` running `generate-userdb` | [step 3](#3-system-users) |
+| `ERROR: /etc/<file> ... would be lost` | file neither redirected nor dropped | [step 4](#4-etc-files) |
 | feature missing from `systemd-sysupdate features` | the VM runs a root built before the extension | update the root and reboot first |
 | service `inactive (dead)` after reboot | `.wants/` link instead of `Upholds=` | [step 6](#6-services) |
 | `/var/lib/<x>` missing or owned by a numeric ID with no user name | directory in `/var` not recreated | [step 5](#5-directories-in-var) |

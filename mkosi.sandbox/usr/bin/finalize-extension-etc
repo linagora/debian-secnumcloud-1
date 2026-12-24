@@ -40,11 +40,11 @@ redirect() {
     local entry="$1" src="$ETC/$1"
 
     if grep -qxF "${entry%%/*}" < <(mutable_entries "$CORE"/usr/lib/tmpfiles.d/01-var-etc*.conf); then
-        echo "finalize-extension-etc : /etc/$entry est déjà redirigée par core" >&2
+        echo "finalize-extension-etc: /etc/$entry is already redirected by core" >&2
         exit 1
     fi
     if [[ -e "$CORE/etc/$entry" || -L "$CORE/etc/$entry" ]]; then
-        echo "finalize-extension-etc : /etc/$entry est livrée par core, le lien la masquerait" >&2
+        echo "finalize-extension-etc: /etc/$entry is shipped by core, the link would hide it" >&2
         exit 1
     fi
 
@@ -55,7 +55,7 @@ redirect() {
     fi
     mkdir -p "$(dirname "$src")"
     ln --symbolic --force "/var/etc/$entry" "$src"
-    echo "finalize-extension-etc : /etc/$entry -> /var/etc/$entry"
+    echo "finalize-extension-etc: /etc/$entry -> /var/etc/$entry"
 }
 
 # Un lien relatif dans une copie se résoudrait depuis /var/etc : le rendre absolu
@@ -103,12 +103,12 @@ check_users() {
         while IFS=: read -r name _; do
             grep -q "^$name:" "$CORE/etc/$db" && continue
             [[ -f "$BUILDROOT/usr/lib/userdb/$name.$ext" ]] && continue
-            echo "ERREUR : /etc/$db : '$name' ajouté par un paquet du bundle, sans fiche userdb" >&2
+            echo "ERROR: /etc/$db: '$name' added by a package of the bundle, without a userdb record" >&2
             errors=1
         done <"$ETC/$db"
     done
     if ((errors)); then
-        echo "  Lancer generate-userdb dans mkosi.images/<bundle>/mkosi.postinst (voir devel)." >&2
+        echo "  Run generate-userdb in mkosi.images/<bundle>/mkosi.postinst (see devel)." >&2
     fi
     return "$errors"
 }
@@ -131,23 +131,26 @@ check_etc_files() {
         covered "$rel" "${kept[@]}" "${drop[@]}" && continue
         [[ -e "$CORE/etc/$rel" || -L "$CORE/etc/$rel" ]] && continue
 
-        echo "ERREUR : /etc/$rel, ajouté par un paquet du bundle, serait perdu" >&2
+        echo "ERROR: /etc/$rel, added by a package of the bundle, would be lost" >&2
         case "$rel" in
         alternatives/*)
-            echo "  Lien d'update-alternatives : la commande ${rel#alternatives/} serait cassée." >&2 ;;
+            echo "  update-alternatives link: the command ${rel#alternatives/} would be broken." >&2 ;;
         systemd/system/*.wants/* | systemd/system/*.requires/*)
             # Les liens .wants d'une extension ne sont pas lus au boot : Upholds= sur la cible
             # (finalize-extension-release)
             local target="${rel%/*}"
             target="${target##*/}"
-            echo "  Unité activée par le postinst : 'Upholds=${rel##*/}' dans usr/lib/systemd/system/${target%.*}.d/10-$bundle-sysext.conf (mkosi.extra du bundle, voir monitoring)." >&2 ;;
+            echo "  Unit enabled by the postinst: 'Upholds=${rel##*/}' in usr/lib/systemd/system/${target%.*}.d/10-$bundle-sysext.conf (mkosi.extra of the bundle, see monitoring)." >&2 ;;
+        init.d/* | rc?.d/*)
+            # Pas de C! : systemd lit l'unité de /usr, rien ne lirait la copie
+            echo "  SysV script or link, not used with systemd: drop it." >&2 ;;
         *)
             # Rediriger l'entrée de premier niveau, ou le fichier si core livre son répertoire
             local entry="${rel%%/*}"
             [[ -e "$CORE/etc/$entry" ]] && entry="$rel"
-            echo "  Pour la garder modifiable : 'C! /var/etc/$entry' dans 01-var-etc-$bundle.conf." >&2 ;;
+            echo "  To keep it writable: 'C! /var/etc/$entry' in 01-var-etc-$bundle.conf." >&2 ;;
         esac
-        echo "  Pour accepter la perte : '$rel' et sa raison dans mkosi.images/$bundle/etc-drop.conf." >&2
+        echo "  To accept the loss: '$rel' and its reason in mkosi.images/$bundle/etc-drop.conf." >&2
         errors=1
     done < <(find "$ETC" \( -type f -o -type l \) -print0)
     return "$errors"
@@ -176,7 +179,7 @@ main() {
     local -a entries=()
 
     if [[ ! -f "$CORE/usr/lib/tmpfiles.d/01-var-etc.conf" ]]; then
-        echo "finalize-extension-etc : core introuvable ($CORE)" >&2
+        echo "finalize-extension-etc: core not found ($CORE)" >&2
         exit 1
     fi
 
