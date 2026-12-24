@@ -1,0 +1,19 @@
+# Sysext ccbdos-setup (droits d'installation de gnome-setup, ADR-0026) dans /loader/extensions/ de l'ESP de la clé
+# (build-installer-image). systemd-stub la charge dans /.extra/global_sysext/ de l'initrd, perdu au passage à la racine :
+# copie dans /run/extensions/, que systemd-sysext.service fusionne.
+# ccbdos.installer : profil install-gui de la clé seulement. Copiée sur l'ESP d'un poste, l'extension reste ignorée.
+[Unit]
+Description=Keep the Setup System Extension Loaded by systemd-stub
+DefaultDependencies=no
+ConditionKernelCommandLine=ccbdos.installer
+ConditionPathExists=/.extra/global_sysext/ccbdos-setup.sysext.raw
+Before=initrd.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=mkdir -p /run/extensions
+ExecStart=cp /.extra/global_sysext/ccbdos-setup.sysext.raw /run/extensions/ccbdos-setup.raw
+
+[Install]
+WantedBy=initrd.target

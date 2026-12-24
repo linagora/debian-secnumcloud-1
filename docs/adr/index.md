@@ -22,7 +22,7 @@ An ADR is never deleted: if it is replaced, its status becomes **Superseded by A
 | [0003](0003-test-dependencies-in-image.md) | Test dependencies built into a test image | Accepted |
 | [0004](0004-dpkg-database-symlinks.md) | dpkg database reached through symlinks in /var/lib/dpkg | Accepted |
 | [0005](0005-uki-file-mode-boot-counting.md) | UKI file mode on the ESP: 0644, for boot counting | Accepted |
-| [0006](0006-repart-scheme-layout.md) | Layout of the partitioning schemes for the installer | Accepted |
+| [0006](0006-repart-scheme-layout.md) | Layout of the partitioning schemes for the installer | Superseded by [ADR-0022](0022-single-partition-scheme.md) |
 | [0007](0007-factory-reset-initrd-only-boot.md) | Factory reset boot stays in the initrd, then reboots | Proposed |
 | [0008](0008-encryption-scope.md) | Encryption scope: /var, /home and homed homes | Proposed |
 | [0009](0009-bundles-sysext-sysupdate-features.md) | Bundles as system extensions downloaded through sysupdate features | Proposed |
@@ -35,4 +35,9 @@ An ADR is never deleted: if it is replaced, its status becomes **Superseded by A
 | [0016](0016-usb-installer-uki-profiles.md) | USB installer drive with live and install UKI profiles | Proposed |
 | [0017](0017-separate-workstation-installer-uki.md) | Separate workstation and installer UKIs | Proposed |
 | [0018](0018-graphical-installer-gnome-setup.md) | Graphical installer with gnome-setup, homed account passed as a credential | Proposed |
-| [0019](0019-installer-bundle-drive-only.md) | Graphical installer in a bundle present on the drive only | Proposed |
+| [0019](0019-installer-bundle-drive-only.md) | Graphical installer in a bundle present on the drive only | Superseded by [ADR-0026](0026-graphical-assistant-after-factory-reset.md) |
+| [0020](0020-first-boot-account-gnome-setup.md) | First boot account created by gnome-setup in the GDM initial-setup session | Proposed |
+| [0022](0022-single-partition-scheme.md) | One partition scheme, `/home` on its own partition | Proposed |
+| [0023](0023-recovery-keys-at-installation.md) | TPM2 and recovery keys of /var and /home set at installation | Proposed |
+| [0025](0025-recovery-keys-after-factory-reset.md) | Recovery keys shown at the first boot after a factory reset | Proposed |
+| [0026](0026-graphical-assistant-after-factory-reset.md) | gnome-setup on the workstation, installation rights on the drive only | Proposed |

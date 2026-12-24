@@ -1,0 +1,28 @@
+# Clés de recouvrement de /var et /home au premier démarrage, sur la console (ADR-0025). Remplace
+# systemd-cryptenroll-firstboot.service (masqué dans l'initrd), qui ne traite que /var.
+# Dans le système et pas dans l'initrd : /home n'y est pas encore ouverte.
+# desktop : 10-graphical.conf, les clés sont affichées par gnome-setup (ADR-0026)
+[Unit]
+Description=Recovery Keys of /var and /home
+# Premier démarrage, ou clés affichées mais pas confirmées au démarrage précédent
+ConditionFirstBoot=|yes
+ConditionPathExists=|/var/lib/ccbdos/recovery-keys-pending
+# Pas sur la clé d'installation : son /var est en mémoire
+ConditionPathExists=/dev/mapper/var
+# Comme les assistants de systemd. Image test : autopkgtest attend l'invite de login
+ConditionKernelCommandLine=!systemd.firstboot=no
+DefaultDependencies=no
+# Après systemd-firstboot : clavier choisi. Avant sysinit.target : donc avant la création du compte et GDM
+After=local-fs.target systemd-tmpfiles-setup.service systemd-mute-console.socket systemd-firstboot.service
+Before=first-boot-complete.target sysinit.target shutdown.target
+Conflicts=shutdown.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=ccbdos-recovery-keys-firstboot
+# Clés à l'écran seulement, jamais dans le journal
+StandardInput=tty
+StandardOutput=tty
+StandardError=tty
+TTYReset=yes

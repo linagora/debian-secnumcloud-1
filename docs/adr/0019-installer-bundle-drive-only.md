@@ -1,7 +1,7 @@
 # ADR-0019: Graphical installer in a bundle present on the drive only
 
-- **Status**: Proposed
-- **Date**: 2026-12-11
+- **Status**: Superseded by [ADR-0026](0026-graphical-assistant-after-factory-reset.md)
+- **Date**: 2026-12-12
 - **Deciders**: Baptiste Sibellas
 - **Related issue**: #101
 
@@ -27,28 +27,62 @@ found in `/var/lib/extensions/`. On the drive, `/var` is a tmpfs filled by `ccbd
 - Pros: no new mechanism.
 - Cons: the user, the polkit rules and the binary are on every workstation installed from the drive.
 
-### Option 2: installer bundle stored on the drive only
+### Option 2: installer bundle built like `devel`
 
-An `installer` bundle (sysext, plus a confext if `/etc` files are needed) built like `devel`. `build-installer-image`
-writes it to the drive and not to the target. The `install` profile makes `ccbdos-live-var.service` link it into
-`/var/lib/extensions/`, then `systemd-sysext` merges it.
+A sysext built by mkosi on `core`, like `devel`.
 
-- Pros: nothing of the installer reaches the target root. The bundle is signed with the verity key of the root,
-  so the image trusts it, and IPE allows its binaries.
-- Cons: the bundle must be merged before GDM starts.
+- Pros: the bundle mechanism of ADR-0009, unchanged.
+- Cons: `core` has no GNOME packages, so the bundle holds the whole desktop stack that `gnome-initial-setup`
+  depends on (GTK, gnome-shell libraries, mesa). It does not fit in the free space of the drive ESP (about 150 MB).
+
+### Option 3: files of the installer packages taken out of the root into a sysext
+
+The disk image installs gnome-setup and `gnome-initial-setup` as before. At the end of the build, a finalize script
+moves their files, and those of the packages only they depend on, out of the root into a tree. `build-installer-image`
+turns the tree into a signed sysext and puts it on the drive ESP. The same sysext serves the first boot of the
+workstation ([ADR-0020](0020-first-boot-account-gnome-setup.md)), then is removed.
+
+- Pros: the root of the workstation holds none of the installer. The sysext holds only what the root lacks.
+- Cons: a project script computes the packages to move from the dpkg database.
 
 ## Decision
 
-Option 2. The `installer` bundle holds gnome-setup, `gnome-initial-setup`, the polkit rules and the units. Only the
-drive has it. The session user, `gnome-initial-setup`, is a dynamic user that GDM allocates for the initial-setup
-session (UID 60578 in the R&D journal of 2026-12-11, attempt 2a): it has no entry in `/etc/passwd`. The `usb` option of the root keeps only what `systemd-sysinstall` needs (`systemd-repart`, `dosfstools`,
-`ccbdos-sysinstall`).
+Option 3, with one sysext `ccbdos-setup`, for the drive and for the first boot of the workstation.
+
+- `split-setup-sysext` (`mkosi.finalize`, profiles `desktop` and `usb`) starts from the packages of
+  `mkosi.installer/setup-sysext/packages` (`ccbdos-gnome-setup`, `gnome-initial-setup`). It adds every package that
+  only these depend on, except those of `Packages=`. Their `/usr` files and dpkg records
+  (`status.d/ccbdos-setup`) go to the sysext; their `/etc` files are deleted, as a sysext only carries `/usr`.
+  The build fails if a package left in the root depends on a moved one.
+- `build-installer-image` builds the image with `systemd-repart` (squashfs compressed with zstd, verity signed with
+  the key of the root) and writes it to `/loader/extensions/ccbdos-setup.sysext.raw` on the drive ESP.
+- `systemd-stub` loads it into the initrd (`/.extra/global_sysext/`). `ccbdos-setup-sysext.service`, in the initrd,
+  copies it to `/run/extensions/`, as `/.extra` is lost at the switch to the root. `systemd-sysext.service` merges it
+  before GDM. `SYSEXT_SCOPE=system` keeps the initrd from merging it into itself.
+- The sysext replaces `00-esp.conf` of each installation scheme with a copy that adds
+  `CopyFiles=/var/lib/ccbdos/ccbdos-setup.sysext.raw:/loader/extensions/ccbdos-setup.sysext.raw`.
+  `ccbdos-live-var.service` writes this copy to the in-memory `/var` of the drive. Run by the `systemd-sysinstall`
+  service, repart skips any file under `/run`, `/tmp` or `/var/tmp` (its denylist), and does not trigger the `/boot`
+  automount from its own mount namespace.
+  `systemd-sysinstall` creates the ESP of the workstation, so the sysext lands there, written by `mcopy` (`mtools`, in
+  the sysext).
+  `/var` cannot hold it: `systemd-sysinstall` skips its `FactoryReset=yes` partition, created at the first boot.
+- At the first boot of the workstation, the same path as on the drive merges it: `systemd-stub`, then
+  `ccbdos-setup-sysext.service`, then `systemd-sysext.service`. A drop-in of `ccbdos-firstboot-done.service`, in the
+  sysext, deletes it from the ESP once the account exists. The sysext stays merged until the next boot: unmerging it
+  would remove gnome-setup while it runs.
+- `rd.systemd.sysext=0` on the kernel command line: the initrd fails to merge it into itself, and needs no extension.
 
 ## Consequences
 
-- An installed workstation has neither gnome-setup, nor gnome-initial-setup, nor the polkit rules that allow erasing
-  a disk. Without `gnome-initial-setup`, GDM never starts the initial-setup session on a workstation.
-- `build-installer-image` writes one more file to the drive. Where to store it (ESP or extra partition) depends on the
-  ESP size: the ESP holds two UKIs of about 180 MB in 512 MB.
-- The bundle is not published on the update server: it is rebuilt with the drive.
-- To check: `systemd-sysext` merges the bundle before `gdm.service`, so that GDM finds `gnome-initial-setup`.
+- The root of the drive and of an installed workstation has neither gnome-setup, nor `gnome-initial-setup`, nor the
+  polkit rules that allow erasing a disk. Without `gnome-initial-setup`, GDM never starts the initial-setup session
+  once the sysext is gone.
+- On the workstation, the sysext and its polkit rules exist only until the end of the first boot. Its installer rule
+  requires `ccbdos.installer` on the kernel command line, which the signed workstation UKI does not have.
+- The sysext is loaded by `systemd-stub` and measured into PCR 13, which the TPM2 policy of `/var` does not use.
+- After the first boot, a factory reset finds no sysext: the account is then created on the console, or the
+  workstation is reinstalled from the drive.
+- The sysext is rebuilt with the drive and not published on the update server.
+- `split-setup-sysext` keeps the caches built from the whole root (`gschemas.compiled`, `ld.so.cache`, icon caches):
+  they list files that only the sysext has.

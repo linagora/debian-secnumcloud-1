@@ -7,5 +7,5 @@
 # montée), pour que les liens /etc/<x> -> /var/etc/<x> marchent dès le début du système
 # passno 1 : fsck avant le montage
 /dev/mapper/var  /var   ext4  x-initrd.mount  0  1
-# /root : vient de /var. /home : partition dédiée (gpt-auto) ou bind de /var/home (home.mount)
+# /root : vient de /var. /home : partition dédiée, montée par systemd-gpt-auto-generator
 /var/roothome    /root  none  bind            0  0

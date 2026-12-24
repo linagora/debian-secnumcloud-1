@@ -4,6 +4,8 @@
 # - /EFI/Linux/ : l'UKI de la clé (profils live et install en plus), signée par la même clé Secure Boot
 # - /EFI/CCBDos-station/ : l'UKI du poste, hors du menu, installée par ccbdos-sysinstall
 # - /loader/loader.conf : menu affiché
+# - /loader/extensions/ccbdos-setup.sysext.raw : sysext des droits d'installation de gnome-setup (desktop, ADR-0026),
+#   image signée de l'arbre préparé par mkosi.finalize ; chargée par systemd-stub, copiée par ccbdos-setup-sysext.service
 # Sortie : <image>_<v>_<arch>.usb.raw.zst, décompressé par just burn et just vm-usb.
 
 set -eu -o pipefail
@@ -15,7 +17,14 @@ station="$OUTPUTDIR/$output.efi"
 img="$OUTPUTDIR/$output.usb.raw"
 
 work="$(mktemp -d)"
-trap 'rm -rf "$work"' EXIT
+setup="$OUTPUTDIR/ccbdos-setup.tree"
+trap 'rm -rf "$work" "$setup"' EXIT
+
+if [[ -d "$setup" ]]; then
+    systemd-repart --empty=create --size=auto --dry-run=no --offline=yes --json=off \
+        --definitions="$SRCDIR/mkosi.installer/setup-sysext/repart.d" --copy-source="$setup" \
+        --private-key="$keys/mkosi.key" --certificate="$keys/mkosi.crt" "$work/ccbdos-setup.raw"
+fi
 
 profiles=("$SRCDIR"/mkosi.installer/uki-profiles/*.conf)
 # Installation graphique (gnome-setup, ADR-0018) : compilée pour la cible desktop seulement
@@ -41,5 +50,10 @@ mcopy -i "$esp" "$work/installer.efi" "::/EFI/Linux/$uki"
 mmd -i "$esp" ::/EFI/CCBDos-station
 mcopy -i "$esp" "$station" "::/EFI/CCBDos-station/$uki"
 mcopy -o -i "$esp" "$SRCDIR/mkosi.installer/loader.conf" ::/loader/loader.conf
+if [[ -f "$work/ccbdos-setup.raw" ]]; then
+    mmd -i "$esp" ::/loader/extensions
+    mcopy -i "$esp" "$work/ccbdos-setup.raw" ::/loader/extensions/ccbdos-setup.sysext.raw
+    echo "build-installer-image : sysext ccbdos-setup, $(du -h "$work/ccbdos-setup.raw" | cut -f1)"
+fi
 
 zstd -q -T0 --rm -f "$img" -o "$img.zst"

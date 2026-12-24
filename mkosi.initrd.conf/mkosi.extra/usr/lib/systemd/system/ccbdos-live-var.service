@@ -12,5 +12,9 @@ Before=initrd-fs.target
 [Service]
 Type=oneshot
 RemainAfterExit=yes
-ExecStart=mkdir -p /sysroot/var/log/journal /sysroot/var/home /sysroot/var/roothome /sysroot/var/lib/dbus
+ExecStart=mkdir -p /sysroot/var/log/journal /sysroot/var/roothome /sysroot/var/lib/dbus
 ExecStart=cp /sysroot/usr/share/factory/var/lib/dbus/machine-id /sysroot/var/lib/dbus/machine-id
+ExecStart=mkdir -p /sysroot/var/lib/ccbdos
+# Clé temporaire des volumes créés par l'installation (KeyFile= de repart.sysinstall.d/, ADR-0023) : aléatoire, en
+# mémoire seulement, différente à chaque démarrage de la clé
+ExecStart=sh -c 'umask 077 && head -c 32 /dev/urandom >/sysroot/var/lib/ccbdos/install.key'

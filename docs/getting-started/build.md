@@ -147,8 +147,9 @@ The `desktop` target has no user account: GDM shows its login screen, but nobody
 
 `usb` is in `mkosi.profiles/usb/` and builds the installer drive ([ADR-0017](../adr/0017-separate-workstation-installer-uki.md)):
 
-- `ccbdos-sysinstall`, the drop-in of `systemd-sysinstall.service` that runs it, `systemd-repart` and `dosfstools` in the root (`mkosi.installer/extra/`);
-- `mkosi.postoutput` runs `build-installer-image`: the drive UKI (`build-installer-uki` appends the profiles of `mkosi.installer/uki-profiles/` to the workstation UKI, then `sbsign`) and `CCBDos_<version>_x86-64.usb.raw.zst`.
+- `ccbdos-sysinstall`, the unit that runs `ccbdos-recovery-keys` for gnome-setup, the drop-in of `systemd-sysinstall.service` that runs it, `systemd-repart` and `dosfstools` in the root (`mkosi.installer/extra/`);
+- `mkosi.postoutput` runs `build-installer-image`: the drive UKI (`build-installer-uki` appends the profiles of `mkosi.installer/uki-profiles/` to the workstation UKI, then `sbsign`) and `CCBDos_<version>_x86-64.usb.raw.zst`;
+- with `desktop`, the system extension `ccbdos-setup` is written to the drive ESP. It holds the polkit rule that lets gnome-setup install a system ([ADR-0026](../adr/0026-graphical-assistant-after-factory-reset.md)). gnome-setup itself is in every `desktop` image (`mkosi.profiles/desktop/mkosi.conf.d/10-gnome-setup.conf`).
 
 ### Network
 

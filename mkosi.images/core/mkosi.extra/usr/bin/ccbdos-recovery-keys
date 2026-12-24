@@ -1,0 +1,111 @@
+#!/bin/bash
+# Ajoute une clé de recouvrement à /var et à /home.
+#
+# Sur la clé USB (ADR-0023), lancé par ccbdos-sysinstall ou ccbdos-recovery-keys@.service : volumes du disque
+# installé, ouverts par la clé temporaire de l'installation, qui est retirée.
+# ccbdos-recovery-keys [--output=<fichier> --owner=<utilisateur>] [<disque>]
+#   Écrit une ligne "<volume> <clé>" par volume, sur la sortie standard ou dans le fichier (lisible par
+#   l'utilisateur seul). Sans disque : cherche les volumes sur tous les disques.
+#
+# Sur le poste (ADR-0025), lancé par ccbdos-recovery-keys-firstboot ou, avec desktop, par
+# ccbdos-recovery-keys-show.service (ADR-0026) : volumes montés, ouverts par le TPM2.
+#
+# ccbdos-recovery-keys --tpm2     mêmes lignes et options de sortie ; remplace une clé de recouvrement existante
+# ccbdos-recovery-keys --check    réussit si les deux volumes ont une clé de recouvrement
+
+set -eu -o pipefail
+umask 077
+
+install_key=/var/lib/ccbdos/install.key
+mode=install output='' owner='' disk=()
+for arg; do
+    case "$arg" in
+        --tpm2|--check) mode="${arg#--}" ;;
+        --output=*) output="${arg#*=}" ;;
+        --owner=*) owner="${arg#*=}" ;;
+        *) disk=("$arg") ;;
+    esac
+done
+
+die() { echo "ccbdos-recovery-keys: $*" >&2; exit 1; }
+
+# Partition du volume que la clé temporaire ouvre : écarte les disques d'une autre installation
+find_volume() {
+    local dev label found=()
+    while read -r dev label; do
+        [[ "$label" == "CCBDos-$1" ]] || continue
+        cryptsetup open --test-passphrase --disable-external-tokens --key-file="$install_key" "$dev" 2>/dev/null \
+            && found+=("$dev") || true
+    done < <(lsblk -nrpo NAME,PARTLABEL "${disk[@]}")
+    (( ${#found[@]} == 1 )) || die "${#found[@]} new CCBDos-$1 volume(s) found, 1 expected"
+    echo "${found[0]}"
+}
+
+# Partition LUKS du système de fichiers monté sur /$1
+mounted_volume() {
+    local source dev
+    source="$(findmnt -nro SOURCE -t ext4 "/$1")" || die "/$1 is not mounted"
+    dev="$(lsblk -nrspo NAME,FSTYPE "$source" | awk '$2 == "crypto_LUKS" { print $1; exit }')"
+    [[ -n "$dev" ]] || die "/$1 is not encrypted"
+    echo "$dev"
+}
+
+# Types des slots d'un volume, triés, sur une ligne
+slot_types() {
+    systemd-cryptenroll "$1" 2>/dev/null | awk '$1 ~ /^[0-9]+$/ { print $2 }' | sort | paste -sd' '
+}
+
+enroll() {
+    local dev="$1" log key slots unlock
+    if [[ "$mode" == tpm2 ]]; then
+        unlock=(--unlock-tpm2-device=auto)
+        [[ " $(slot_types "$dev") " != *" recovery "* ]] || unlock+=(--wipe-slot=recovery)
+    else
+        unlock=(--unlock-key-file="$install_key" --wipe-slot=password)
+    fi
+    # Sans la clé publique des PCR, repart scelle au PCR 7 seul, sans erreur (ADR-0011) : refusé ici
+    cryptsetup luksDump --dump-json-metadata "$dev" | tr -d '[:space:]' | grep -qF '"tpm2_pubkey_pcrs":[11]' \
+        || die "$dev: the TPM2 slot is not bound to the signed PCR 11 policy"
+
+    # systemd-cryptenroll écrit la clé sur la sortie standard, et son QR code sur la sortie d'erreur :
+    # elle n'est jamais recopiée en entier dans le journal
+    log="$(mktemp)"
+    if ! key="$(systemd-cryptenroll "${unlock[@]}" --recovery-key "$dev" 2>"$log")"; then
+        grep -iE 'failed|error|unable' "$log" >&2 || true
+        rm -f "$log"
+        die "$dev: enrollment failed"
+    fi
+    rm -f "$log"
+    [[ "$key" =~ ^([cbdefghijklnrtuv]{8}-){7}[cbdefghijklnrtuv]{8}$ ]] || die "$dev: no recovery key returned"
+
+    # Il ne reste que le TPM2 et la clé de recouvrement
+    slots="$(slot_types "$dev")"
+    [[ "$slots" == "recovery tpm2" ]] || die "$dev: unexpected key slots: $slots"
+    echo "$key"
+}
+
+# Les deux volumes sont trouvés avant d'en modifier un
+if [[ "$mode" == install ]]; then
+    [[ -s "$install_key" ]] || die "$install_key missing: not running from the installer drive"
+    udevadm settle
+    var="$(find_volume var)"
+    home="$(find_volume home)"
+else
+    var="$(mounted_volume var)"
+    home="$(mounted_volume home)"
+fi
+if [[ "$mode" == check ]]; then
+    [[ " $(slot_types "$var") " == *" recovery "* && " $(slot_types "$home") " == *" recovery "* ]]
+    exit
+fi
+var_key="$(enroll "$var")"
+home_key="$(enroll "$home")"
+
+if [[ -n "$output" ]]; then
+    # Dossier traversable, fichier lisible par le seul propriétaire
+    install -d -m 0755 "$(dirname "$output")"
+    rm -f "$output"
+    install -m 0400 ${owner:+-o "$owner"} /dev/null "$output"
+    exec >"$output"
+fi
+printf 'var %s\nhome %s\n' "$var_key" "$home_key"

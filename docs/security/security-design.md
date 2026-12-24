@@ -32,6 +32,7 @@ The workstation is a dedicated, hardened machine used by one administrator to co
 Out of scope:
 
 - attacks on the firmware or the hardware themselves (malicious firmware, hardware implants, DMA without IOMMU protection, side channels);
+- reading the memory of a running workstation (cold boot, RAM dump). The kernel keeps the volume keys of `/var` and `/home` in memory while they are open, and these keys decrypt the disk without the TPM2 or a recovery key. The encryption protects a workstation that is powered off;
 - an attacker who knows the administrator's credentials and has the workstation or the YubiKey;
 - the security of the administered infrastructures and of the connection to them;
 - compliance and general hardening measures (project 2);
@@ -67,16 +68,16 @@ The boundary is the signature: what the firmware, `systemd-boot` and systemd acc
 |---|---|---|---|
 | 1 | Secure Boot, signed `systemd-boot` and UKI | Physical attacker booting modified code | Done in VM (PRI-01); key enrollment on hardware not covered |
 | 2, 3 | Signed dm-verity root, read-only `/etc` | Physical attacker modifying the disk, local attacker persisting in the system | Done |
-| 4 | `/var` partition, created at first boot | Separates state from the image | Partial: nothing prevents running code from it (SEC-03) |
+| 4 | `/var` partition, created at installation | Separates state from the image | Partial: nothing prevents running code from it (SEC-03) |
 | 5 | Per-machine identity | Two workstations never share keys or identifiers | Done |
 | 6 | LUKS2 with TPM2 and recovery key, see [Data at rest](#data-at-rest) | Thief reading the disk | Done in VM (KEY-01, [ADR-0008](../adr/0008-encryption-scope.md), [ADR-0009](../adr/0009-tpm2-pcr-policy.md)) |
 | 7 | systemd-homed, FIDO2 | Thief reading the home directory; stolen password | Planned (AUT-01, FID-02) |
 | 8 | Signed extensions, IPE | Local attacker running or installing code | Planned (EXT-01, SEC-03) |
 
 - `/var` is a LUKS2 volume. The initrd opens it with the TPM2 (`/etc/crypttab` of the initrd) and mounts it (`x-initrd.mount` entry in the `/etc/fstab` of the root, [ADR-0013](../adr/0013-var-mount-in-fstab.md)), so the links to `/var/etc` work from the very start of the system.
-- `/root` is a bind mount of `/var/roothome`. `/home` is a bind mount of `/var/home`, or a dedicated partition with the separate home scheme (see [Partition schemes](../installation/partition-schemes.md)).
+- `/root` is a bind mount of `/var/roothome`. `/home` is a dedicated LUKS2 partition, never in `/var` (see [Partitions](../installation/partition-schemes.md)).
 - The system journal is persistent and limited to 1 GB.
-- The partition is declared with `FactoryReset=yes`. A factory reset erases it and recreates it empty at the next boot, which brings the machine back to the state of the image.
+- `/var` and `/home` are declared with `FactoryReset=yes`. A factory reset erases them and recreates them empty, which brings the machine back to the state of the image.
 
 ### Boot chain
 
@@ -124,9 +125,10 @@ flowchart TD
 | `root` | 3 GB | The operating system (ext4) | Read-only, verified by dm-verity |
 | `root-verity` | 128 MB | dm-verity hash tree of `root` | Used for verification |
 | `root-verity-sig` | Small | Signature of the root hash | Signed with the project key |
-| `var` | Rest of the disk (at least 1 GB) | Machine state: `/var`, `/home`, `/root`, mutable `/etc` entries | Writable, LUKS2 sealed to the TPM2 |
+| `var` | One third of the free space (at least 1 GB) | Machine state: `/var`, `/root`, mutable `/etc` entries | Writable, LUKS2 sealed to the TPM2 |
+| `home` | Two thirds of the free space (at least 1 GB) | Homes of the accounts | Writable, LUKS2 sealed to the TPM2 |
 
-The first four partitions are produced by the build (`mkosi.repart/`). `systemd-repart` creates `var` on the target disk at first boot (`usr/lib/repart.d/40-var.conf`). The root size is fixed to leave room for a second root slot (A/B updates).
+The first four partitions are produced by the build (`mkosi.repart/`). `systemd-repart` creates `var` and `home` at installation (`usr/lib/repart.sysinstall.d/`), or at the first boot of a raw image (`usr/lib/repart.d/`). The root size is fixed to leave room for a second root slot (A/B updates).
 
 ### Data at rest
 
@@ -137,8 +139,14 @@ The first four partitions are produced by the build (`mkosi.repart/`). `systemd-
 | ESP | No | Read by the firmware; the UKI it holds is signed |
 | Root A and B, verity, signature | No: public image, no secret | Checked by dm-verity |
 | `/var` | LUKS2 | TPM2 in the initrd, without input; recovery key as fallback |
-| `/home` (`home-separe` scheme) | LUKS2 | Same as `/var` |
+| `/home` | LUKS2 | TPM2, without input; recovery key as fallback |
 | Home of each account | LUKS2 image managed by `systemd-homed` | User credentials at login (password, then YubiKey) |
+
+The installer adds the recovery keys and shows them once to the administrator. It opens the new volumes with a random key kept in memory, then removes it from the disk ([ADR-0023](../adr/0023-recovery-keys-at-installation.md)). The drive cannot open the volumes of a workstation: its UKI profiles carry no PCR 11 signature.
+
+A factory reset creates new volumes. The next boot shows their recovery keys to whoever is at the machine. The administrator is expected to do the reset, but nothing enforces it ([ADR-0025](../adr/0025-recovery-keys-after-factory-reset.md)). On `desktop`, the workstation powers off once the keys are confirmed. The user creates their account at the next boot and can neither read nor replace the keys.
+
+gnome-setup, which shows these keys and creates the account, is in the root of the workstation. It cannot install a system there: the polkit rule that allows it is in an extension of the USB drive only ([ADR-0026](../adr/0026-graphical-assistant-after-factory-reset.md)).
 
 The root is not encrypted, unlike the wording of section 3.3 of the specification: its content is public, and `systemd-sysupdate` cannot write to an encrypted slot. The TPM2 releases the key only if PCR 7 (Secure Boot state and keys) is unchanged and PCR 11 (the UKI) carries a signature by the project key, see [ADR-0009](../adr/0009-tpm2-pcr-policy.md).
 
