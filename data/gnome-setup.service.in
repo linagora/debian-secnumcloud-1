@@ -3,7 +3,8 @@ Description=GNOME Setup
 RefuseManualStart=true
 RefuseManualStop=true
 # CCBDos: installer UKI profile of the USB drive, or first boot of the workstation (marker written by
-# ccbdos-firstboot-done.service at the end of the wizard). One of the two is enough.
+# ccbdos-firstboot-done.service at the end of the wizard). One of the two is enough. After a factory reset, two boots:
+# recovery keys then power off, account at the next boot (src/window.rs).
 ConditionKernelCommandLine=|ccbdos.installer
 ConditionPathExists=|!/var/lib/ccbdos/firstboot-done
 

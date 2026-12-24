@@ -1,4 +1,4 @@
-// Runs the shipped polkit rule against a mocked polkit object.
+// Runs the shipped polkit rules against a mocked polkit object.
 // Usage: node polkit-rule-test.js <path to 20-gnome-setup.rules>
 
 'use strict';
@@ -13,114 +13,86 @@ if (!rulePath) {
     process.exit(2);
 }
 
-const SYSINSTALL = 'io.systemd.sysinstall.Run';
-const ENROLL = 'io.systemd.cryptenroll.enroll';
-const UNLISTED = 'org.freedesktop.udisks2.filesystem-mount';
+const DONE = '/var/lib/ccbdos/firstboot-done';
+const PENDING = '/var/lib/ccbdos/recovery-keys-pending';
+const SESSION = 'gnome-initial-setup';
 
-// Loads the rule file into a fresh sandbox. `live` controls whether the
-// /run/gnomeos/is-live probe succeeds; `spawns` counts probe attempts.
-function loadRule(live) {
-    const state = { rule: null, spawns: 0, probes: [] };
+// Asks every rule in order, like polkitd: the first one that answers wins. `files` lists the markers that exist.
+function check(files, action, subject) {
+    const rules = [];
     const polkit = {
         Result: { YES: 'YES' },
-        addRule(fn) { state.rule = fn; },
+        addRule(fn) { rules.push(fn); },
         spawn(argv) {
-            state.spawns++;
-            // Arrays built inside the sandbox are a different realm, so compare as JSON.
-            state.probes.push(JSON.stringify(Array.from(argv)));
-            if (!live) {
-                throw new Error('cat: /run/gnomeos/is-live: No such file or directory');
-            }
+            const args = Array.from(argv);
+            assert.strictEqual(args[0], '/usr/bin/test');
+            const exists = files.includes(args[args.length - 1]);
+            if (exists !== (args[1] !== '!'))
+                throw new Error('exit status 1');
             return '';
         },
     };
     vm.runInNewContext(fs.readFileSync(rulePath, 'utf8'), { polkit });
-    assert.ok(state.rule, 'rule file did not call polkit.addRule');
-    return state;
+    for (const rule of rules) {
+        const result = rule(action, subject);
+        if (result !== undefined)
+            return result;
+    }
+    return undefined;
 }
 
-function subject({ user = 'alice', groups = [], active = true, local = true } = {}) {
-    return {
-        user,
-        active,
-        local,
-        isInGroup: (g) => groups.includes(g),
-    };
+function act(id, details = {}) {
+    return { id, lookup: (key) => details[key] };
 }
+
+function start(unit, verb = 'start') {
+    return act('org.freedesktop.systemd1.manage-units', { unit, verb });
+}
+
+// The session account is a member of its own group: a rule on the group would apply to the workstation
+function subject({ user = SESSION, active = true, local = true } = {}) {
+    return { user, active, local, isInGroup: (group) => group === user };
+}
+
+const CREATE_HOME = act('org.freedesktop.home1.create-home');
+const SHOW = start('ccbdos-recovery-keys-show.service');
+const CONFIRM = start('ccbdos-recovery-keys-confirm.service');
+const FIRSTBOOT_DONE = start('ccbdos-firstboot-done.service');
 
 const cases = [
-    {
-        name: 'live system: other local user gets no grant',
-        live: true, action: SYSINSTALL, subject: subject({ user: 'alice' }),
-        expect: undefined,
-    },
-    {
-        name: 'live system: live account gets the grant',
-        live: true, action: SYSINSTALL, subject: subject({ user: 'gnome-initial-setup' }),
-        expect: 'YES',
-    },
-    {
-        name: 'live system: other user gets no grant for cryptenroll',
-        live: true, action: ENROLL, subject: subject({ user: 'bob' }),
-        expect: undefined,
-    },
-    {
-        name: 'not live: live account gets no grant without the probe succeeding',
-        live: false, action: SYSINSTALL, subject: subject({ user: 'gnome-initial-setup' }),
-        expect: undefined,
-    },
-    {
-        name: 'group member gets the grant on a non-live system',
-        live: false, action: SYSINSTALL, subject: subject({ user: 'carol', groups: ['gnome-initial-setup'] }),
-        expect: 'YES',
-    },
-    {
-        name: 'group member gets the grant on a live system',
-        live: true, action: ENROLL, subject: subject({ user: 'carol', groups: ['gnome-initial-setup'] }),
-        expect: 'YES',
-    },
-    {
-        name: 'inactive live account gets no grant',
-        live: true, action: SYSINSTALL, subject: subject({ user: 'gnome-initial-setup', active: false }),
-        expect: undefined,
-    },
-    {
-        name: 'remote live account gets no grant',
-        live: true, action: SYSINSTALL, subject: subject({ user: 'gnome-initial-setup', local: false }),
-        expect: undefined,
-    },
-    {
-        name: 'unlisted action is not granted to the live account',
-        live: true, action: UNLISTED, subject: subject({ user: 'gnome-initial-setup' }),
-        expect: undefined,
-    },
+    // [name, markers, action, subject, expected]
+    ['first boot: account creation', [], CREATE_HOME, subject(), 'YES'],
+    ['first boot: end of the wizard', [], FIRSTBOOT_DONE, subject(), 'YES'],
+    ['account created: no other account', [DONE], CREATE_HOME, subject(), undefined],
+    ['account created: end of the wizard refused', [DONE], FIRSTBOOT_DONE, subject(), undefined],
+    ['another user cannot create an account', [], CREATE_HOME, subject({ user: 'alice' }), undefined],
+
+    ['after a reset: keys shown', [PENDING], SHOW, subject(), 'YES'],
+    ['after a reset: keys confirmed', [PENDING], CONFIRM, subject(), 'YES'],
+    ['keys confirmed: not shown again', [], SHOW, subject(), undefined],
+    ['keys confirmed: no second confirmation', [], CONFIRM, subject(), undefined],
+    ['after a reset: another user gets no keys', [PENDING], SHOW, subject({ user: 'alice' }), undefined],
+    ['after a reset: inactive session', [PENDING], SHOW, subject({ active: false }), undefined],
+    ['after a reset: remote session', [PENDING], SHOW, subject({ local: false }), undefined],
+    ['after a reset: start only', [PENDING], start('ccbdos-recovery-keys-show.service', 'stop'), subject(), undefined],
+    ['after a reset: no other unit', [PENDING], start('sshd.service'), subject(), undefined],
+
+    // The rights to install a system are on the USB drive only
+    ['no installation', [], act('io.systemd.sysinstall.Run'), subject(), undefined],
+    ['no disk list', [], act('io.systemd.sysinstall.ListCandidateDevices'), subject(), undefined],
+    ['no key enrollment', [PENDING], act('io.systemd.cryptenroll.enroll'), subject(), undefined],
+    ['no installer unit', [PENDING], start('ccbdos-recovery-keys@dev-sda.service'), subject(), undefined],
 ];
 
 let failed = 0;
-for (const c of cases) {
+for (const [name, files, action, who, expected] of cases) {
     try {
-        const state = loadRule(c.live);
-        const result = state.rule({ id: c.action }, c.subject);
-        assert.strictEqual(result, c.expect);
-        for (const probe of state.probes) {
-            assert.strictEqual(probe, JSON.stringify(['/usr/bin/cat', '/run/gnomeos/is-live']));
-        }
-        console.log(`ok - ${c.name}`);
+        assert.strictEqual(check(files, action, who), expected);
+        console.log(`ok - ${name}`);
     } catch (err) {
         failed++;
-        console.log(`not ok - ${c.name}: ${err.message}`);
+        console.log(`not ok - ${name}: ${err.message}`);
     }
-}
-
-// The live probe must only run for the listed actions.
-try {
-    const state = loadRule(true);
-    state.rule({ id: UNLISTED }, subject({ user: 'gnome-initial-setup' }));
-    assert.strictEqual(state.spawns, 0);
-    console.log('ok - live probe is not run for unlisted actions');
-} catch (err) {
-    failed++;
-    console.log(`not ok - live probe is not run for unlisted actions: ${err.message}`);
 }
 
 if (failed) {

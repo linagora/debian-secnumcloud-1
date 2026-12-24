@@ -83,6 +83,12 @@ install_data('gnome-initial-setup-installer.conf',
     install_dir: systemd_userunitdir / 'gnome-initial-setup.service.d',
 )
 
+# CCBDos: gnome-initial-setup stays on the workstation, no wizard at the first login of each account
+install_data('gnome-initial-setup-first-login.conf',
+    rename: '50-gnome-setup.conf',
+    install_dir: systemd_userunitdir / 'gnome-initial-setup-first-login.service.d',
+)
+
 # CCBDos: marks the first boot as done (started by the last page of the initial-setup mode)
 install_data('ccbdos-firstboot-done.service',
     install_dir: systemd_systemunitdir,

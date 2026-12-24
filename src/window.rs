@@ -131,9 +131,12 @@ mod imp {
                 key_file.string("page:installer", "kernel-image").ok().map(Into::into),
             );
 
-            // CCBDos: installer on the USB drive, account creation at the first boot of the workstation
+            // CCBDos: installer on the USB drive, recovery keys after a factory reset, account creation at the
+            // first boot of the workstation
             let mode = if crate::is_installer() {
                 "live-initial-setup"
+            } else if crate::recovery_keys_pending() {
+                "recovery-keys"
             } else {
                 "initial-setup"
             };

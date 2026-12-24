@@ -99,6 +99,7 @@ msgid "Unusable Disks"
 msgstr "Disques inutilisables"
 
 #: src/page/installer/disk/select.blp
+#: src/page/recovery_key/mod.rs
 msgid "_Power Off"
 msgstr "_Éteindre"
 
@@ -231,6 +232,18 @@ msgstr "J’ai sauvegardé les clés de récupération"
 #: src/page/recovery_key/recovery_key_page.blp
 msgid "_Done"
 msgstr "_Terminé"
+
+#: src/page/recovery_key/mod.rs
+msgid "The disk of this computer has new recovery keys. Write them down or save them outside of the computer, such as on paper in your safe or in a password manager. Each one opens its volume if the security chip (TPM) refuses. They are shown only once. Then power off the computer and hand it over: its user creates their account at the next start."
+msgstr "Le disque de cet ordinateur a de nouvelles clés de récupération. Notez-les ou enregistrez-les hors de l’ordinateur, par exemple sur papier dans un coffre ou dans un gestionnaire de mots de passe. Chacune ouvre son volume si la puce de sécurité (TPM) refuse. Elles ne sont affichées qu’une seule fois. Éteignez ensuite l’ordinateur et remettez-le à son utilisateur, qui créera son compte au prochain démarrage."
+
+#: src/page/recovery_key/mod.rs
+msgid "The recovery keys could not be created. Power off the computer: the next start tries again. If it fails again, the system must be reinstalled."
+msgstr "Les clés de récupération n’ont pas pu être créées. Éteignez l’ordinateur : le prochain démarrage fera un nouvel essai. Si l’échec se répète, il faut réinstaller le système."
+
+#: src/page/recovery_key/mod.rs
+msgid "The computer could not be powered off. Try again."
+msgstr "L’ordinateur n’a pas pu être éteint. Réessayez."
 
 #: src/page/recovery_key/recovery_key_page.blp
 msgid "QR Code"

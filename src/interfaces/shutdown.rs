@@ -36,4 +36,26 @@ impl Shutdown {
 
         Ok(())
     }
+
+    /// CCBDos: the recovery keys could not be enrolled after a factory reset, the next boot tries again
+    pub async fn power_off(&self) -> zlink::Result<()> {
+        if crate::is_demo() {
+            info!("Not powering off since setup is run in demo mode");
+            return Ok(());
+        }
+
+        let mut connection = zlink::unix::connect(SOCKET_PATH).await?;
+
+        if let Err(error) = connection
+            .power_off(
+                Some(false), // allow_interactive_authentication
+                Some(true),  // skip_inhibitors
+            )
+            .await?
+        {
+            error!("Failed to power off the system: {error:?}");
+        }
+
+        Ok(())
+    }
 }

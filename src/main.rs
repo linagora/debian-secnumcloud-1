@@ -88,6 +88,17 @@ pub fn is_installer() -> bool {
     })
 }
 
+/// CCBDos: marker written at boot by `ccbdos-recovery-keys-firstboot.service` when `/var` and `/home` have no
+/// recovery key (after a factory reset), removed once the administrator confirmed the new ones.
+const RECOVERY_KEYS_PENDING: &str = "/var/lib/ccbdos/recovery-keys-pending";
+
+/// CCBDos: the recovery keys must be shown before any account is created. Read once: the marker is removed while
+/// the page is still open.
+pub fn recovery_keys_pending() -> bool {
+    static ONCE: OnceLock<bool> = OnceLock::new();
+    *ONCE.get_or_init(|| !is_installer() && std::path::Path::new(RECOVERY_KEYS_PENDING).exists())
+}
+
 pub fn is_demo() -> bool {
     static ONCE: OnceLock<bool> = OnceLock::new();
     *ONCE.get_or_init(|| {

@@ -8,7 +8,7 @@ template $SetupRecoveryKeyPage : $SetupBasePage {
   can-next: false;
   can-pop: false;
 
-  child: Adw.StatusPage {
+  child: Adw.StatusPage status_page {
     title: _("Back Up Recovery Keys");
     description: _("Write down or save these secret keys to a secure location, such as on paper in your safe or in a password manager. Each one opens its volume if the security chip (TPM) refuses. They are shown only once.");
 
@@ -38,6 +38,13 @@ template $SetupRecoveryKeyPage : $SetupBasePage {
         clicked => $on_done() swapped;
         sensitive: bind confirm_btn.active;
         styles [ "pill", "suggested-action" ]
+      }
+
+      // CCBDos: after a factory reset (src/page/recovery_key/mod.rs)
+      Gtk.Label error_label {
+        visible: false;
+        wrap: true;
+        styles [ "error" ]
       }
     }
   };
