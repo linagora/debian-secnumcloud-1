@@ -8,6 +8,12 @@
 
 set -eu -o pipefail
 
+# Clé d'installation desktop : gnome-setup sort de la racine dans la sysext ccbdos-setup (ADR-0019), avant les
+# redirections de /etc et la base dpkg de l'image
+if [[ " ${PROFILES:-} " == *" usb "* && " ${PROFILES:-} " == *" desktop "* ]]; then
+    split-setup-sysext
+fi
+
 finalize-etc
 finalize-tmpfiles-etc
 

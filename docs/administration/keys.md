@@ -13,10 +13,9 @@ Unlock keys of the encrypted partitions: TPM2 enrollment, recovery key, removal 
 
 ## Keys of a volume
 
-`systemd-repart` creates `/var` as a LUKS2 volume at first boot. LUKS2 stores the key that encrypts
+`systemd-repart` creates `/var` and `/home` as two LUKS2 volumes at first boot ([Partitions](../installation/partition-schemes.md)). LUKS2 stores the key that encrypts
 the data (the volume key) in keyslots. Each slot holds a copy of the volume key, protected by one
-unlock method. The `home-separe` scheme adds a `/home` partition built the same way
-([Partition schemes](../installation/partition-schemes.md)).
+unlock method. Each volume has its own slots, so its own recovery key.
 
 | Slot type | Unlocks | Created by |
 |---|---|---|
@@ -72,7 +71,7 @@ any UKI with the same Secure Boot state unlocks it.
 
 ## Add a recovery key
 
-A new `/var` has a TPM2 slot only: after the installation and after a factory reset.
+A new volume has a TPM2 slot only: after the installation and after a factory reset.
 The TPM2 unlocks the volume, then `systemd-cryptenroll` adds a slot with a generated key.
 
 ```sh
