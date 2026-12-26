@@ -40,7 +40,7 @@ These entries ignore `/etc/fstab` and the crypttab of the initrd, keep `/var` in
 
 ### Graphical installer
 
-On a `desktop` drive, choose `Install CCBDos (graphical)`. GDM opens the `gnome-initial-setup` session, where gnome-setup asks for the language, the keyboard and the target disk, then confirms before erasing it. It calls `systemd-sysinstall` through its Varlink API with the `standard` scheme and the workstation UKI of the drive ESP ([ADR-0018](../adr/0018-graphical-installer-gnome-setup.md)). The recovery key and the homed account come at the first boot.
+On a `desktop` drive, choose `Install CCBDos (graphical)`. GDM opens the `gnome-initial-setup` session, where gnome-setup asks for the language, the keyboard, the timezone, the [partition scheme](partition-schemes.md) and the target disk, then confirms before erasing it. It calls `systemd-sysinstall` through its Varlink API with the definitions of the chosen scheme and the workstation UKI of the drive ESP ([ADR-0018](../adr/0018-graphical-installer-gnome-setup.md)). The disk page lists only the disks large enough for that scheme. The language, keyboard and timezone are set on the live system (`localed`, `timedated`), then copied to the workstation by `systemd-sysinstall` as `firstboot.*` credentials. The recovery key and the homed account come at the first boot.
 
 The last page asks to remove the USB drive. `Restart` stays disabled while the disk that holds the running root is present in `/sys/block/`, so the computer cannot restart on the drive. The page finds that disk when it is built, from the dm-verity device of `/` and its underlying partition. In a VM, `just vm-usb-eject` removes the drive (see [Text installer](#text-installer)).
 
@@ -123,4 +123,5 @@ just vm-start os-ccbdos-usb
 ## Limits
 
 - gnome-setup is in the root of the drive, so the installed workstation also holds it. It does not start there: its unit requires `ccbdos.installer` on the kernel command line.
-- The graphical installer has no timezone page, no partition scheme choice and no network page.
+- The graphical installer has no network page.
+- `timedatectl` shows `Time zone: n/a` on a workstation whose time zone came from a `firstboot.timezone` credential (graphical or text installer). The time zone is applied: `systemd-firstboot` writes the relative link `../../usr/share/zoneinfo/<zone>` in `/var/etc/localtime`, which `systemd-timedated` does not parse. `timedatectl set-timezone` rewrites the link and fixes the display.

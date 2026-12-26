@@ -9,8 +9,8 @@ set -euo pipefail
 [[ "$1" == final ]] || exit 0
 
 url=https://51.195.222.221/ccbdos/images/packages/gnome-setup/
-deb=ccbdos-gnome-setup_0.1.0+git20261211.5b4f556_amd64.deb
-sha256=e63744512fdd97b384cbb753050f400e0d4eba0321cd0d942b8e57154e457a5d
+deb=ccbdos-gnome-setup_0.1.0+git20261211.1695e96_amd64.deb
+sha256=1b0e5ff591447a260ff5e55b43de1760c2e9fd234430d7d37ec38a366194a0e9
 
 # À la racine de l'image : mkosi-chroot monte un /var/tmp et un /tmp vides
 curl --fail --silent --show-error --output "$BUILDROOT/$deb" "$url$deb"
