@@ -5,6 +5,7 @@
 - **Deciders**: Baptiste Sibellas
 - **Related issue**: #138
 - **Supersedes**: [ADR-0006](0006-repart-scheme-layout.md)
+- **Amended by**: [ADR-0023](0023-recovery-keys-at-installation.md) (the installer creates `/var` and `/home`, without `FactoryReset=yes`)
 
 ## Context
 

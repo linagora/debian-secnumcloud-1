@@ -40,7 +40,9 @@ These entries ignore `/etc/fstab` and the crypttab of the initrd, keep `/var` in
 
 ### Graphical installer
 
-On a `desktop` drive, choose `Install CCBDos (graphical)`. GDM opens the `gnome-initial-setup` session, where gnome-setup asks for the language, the keyboard, the timezone and the target disk, then confirms before erasing it. It calls `systemd-sysinstall` through its Varlink API with the [partition definitions](partition-schemes.md) of `repart.sysinstall.d/` and the workstation UKI of the drive ESP ([ADR-0018](../adr/0018-graphical-installer-gnome-setup.md)). The disk page lists only the disks large enough for these partitions. The language, keyboard and timezone are set on the live system (`localed`, `timedated`), then copied to the workstation by `systemd-sysinstall` as `firstboot.*` credentials. The recovery key and the homed account come at the first boot.
+On a `desktop` drive, choose `Install CCBDos (graphical)`. GDM opens the `gnome-initial-setup` session, where gnome-setup asks for the language, the keyboard, the timezone and the target disk, then confirms before erasing it. It calls `systemd-sysinstall` through its Varlink API with the [partition definitions](partition-schemes.md) of `repart.sysinstall.d/` and the workstation UKI of the drive ESP ([ADR-0018](../adr/0018-graphical-installer-gnome-setup.md)). The disk page lists only the disks large enough for these partitions. The language, keyboard and timezone are set on the live system (`localed`, `timedated`), then copied to the workstation by `systemd-sysinstall` as `firstboot.*` credentials. The homed account comes at the first boot.
+
+Once the system is copied, gnome-setup shows two recovery keys, one for `/var` and one for `/home` ([ADR-0023](../adr/0023-recovery-keys-at-installation.md)). They are shown only once: save them outside the workstation, then confirm.
 
 The last page asks to remove the USB drive. `Restart` stays disabled while the disk that holds the running root is present in `/sys/block/`, so the computer cannot restart on the drive. The page finds that disk when it is built, from the dm-verity device of `/` and its underlying partition. In a VM, `just vm-usb-eject` removes the drive (see [Text installer](#text-installer)).
 
@@ -61,9 +63,9 @@ just gnome-setup-publish <fork>/ccbdos/out/ccbdos-gnome-setup_<version>_amd64.de
 
 ### Text installer
 
-Choose `Install CCBDos`. `systemd-sysinstall` asks for the target disk, whether to erase it, then installs the system ([Partitions](partition-schemes.md)) and reboots. Remove the drive before the reboot.
+Choose `Install CCBDos`. `systemd-sysinstall` asks for the target disk, whether to erase it, then installs the system ([Partitions](partition-schemes.md)) and shows the recovery keys of `/var` and `/home`. Save them, remove the drive, then type `yes`: the machine reboots.
 
-`ccbdos-sysinstall` runs `systemd-sysinstall` with `--kernel=` set to the workstation UKI of the drive ESP. It takes the same options. Without it, `systemd-sysinstall` installs the running UKI, the one of the drive.
+`ccbdos-sysinstall` runs `systemd-sysinstall` with `--kernel=` set to the workstation UKI of the drive ESP. It takes the same options, except `--reboot=yes`: the reboot would hide the recovery keys. Without it, `systemd-sysinstall` installs the running UKI, the one of the drive.
 
 From `Live System`, the same installation:
 
@@ -76,14 +78,17 @@ KERNEL_INSTALL_CONF_ROOT=/boot ccbdos-sysinstall --erase=yes --variables=yes --r
 
 The installation ends with `Installation succeeded` and an EFI boot entry `Linux Boot Manager`.
 
+## Before handing over the workstation
+
+Power the workstation off completely (no restart, no suspend) and wait one minute. The recovery keys were in memory during the installation, and a restart does not necessarily erase it ([ADR-0023](../adr/0023-recovery-keys-at-installation.md)).
+
 ## First boot
 
-Without the drive, the machine boots the internal disk. The first boot is the one of a raw image:
+Without the drive, the machine boots the internal disk. `/var` and `/home` already exist and open with the TPM2. The first boot does the rest:
 
-1. `systemd-repart` in the initrd creates root B, `/var` and `/home` (LUKS2, sealed to the TPM2);
-2. the recovery key of `/var` is offered on the console (`systemd-cryptenroll-firstboot`);
-3. `systemd-firstboot` takes the locale, keymap and timezone from the `firstboot.*` credentials written by the installer;
-4. GDM opens the `gnome-initial-setup` session, where gnome-setup asks for the language, the keyboard, the timezone and the account ([ADR-0020](../adr/0020-first-boot-account-gnome-setup.md)).
+1. `systemd-repart` in the initrd creates root B;
+2. `systemd-firstboot` takes the locale, keymap and timezone from the `firstboot.*` credentials written by the installer;
+3. GDM opens the `gnome-initial-setup` session, where gnome-setup asks for the language, the keyboard, the timezone and the account ([ADR-0020](../adr/0020-first-boot-account-gnome-setup.md)).
 
 The account is a `systemd-homed` account: its home is a LUKS2 image in `/home`, unlocked by the password. homed refuses a password that fails its quality checks (libpwquality, 8 characters at least) and the page shows the reason. The `Security Key` switch also enrolls a FIDO2 key (`homectl create --fido2-device=auto`); touch the key when it blinks. The last page writes `/var/lib/ccbdos/firstboot-done` and closes the session, then GDM shows the login screen. The next boots go straight to the login screen.
 
@@ -100,6 +105,12 @@ systemctl --failed
 ```
 
 `/var` and `/home` are on two `/dev/mapper/` devices. The disk holds the ESP, root A and B with their verity and signature partitions, `CCBDos-var` and `CCBDos-home`.
+
+Check the keys, as root. Each volume has two slots, `tpm2` and `recovery`:
+
+```sh
+for v in var home; do systemd-cryptenroll /dev/disk/by-partlabel/CCBDos-$v; done
+```
 
 Check the account, as root:
 
@@ -129,7 +140,6 @@ just vm-start os-ccbdos-usb
 ## Limits
 
 - The extension `ccbdos-setup` stays merged until the reboot that follows the first boot.
-- The recovery key of `/var` is still offered on the console at the first boot, and at every boot until one is enrolled.
-- No recovery key is offered for `/home`: add one by hand ([Key management](../administration/keys.md#add-a-recovery-key)). Without it, the data of `/home` is lost if the TPM2 refuses.
+- An installation interrupted before the recovery keys are shown must be started again.
 - The graphical installer has no network page.
 - `timedatectl` shows `Time zone: n/a` on a workstation whose time zone came from a `firstboot.timezone` credential (graphical or text installer). The time zone is applied: `systemd-firstboot` writes the relative link `../../usr/share/zoneinfo/<zone>` in `/var/etc/localtime`, which `systemd-timedated` does not parse. `timedatectl set-timezone` rewrites the link and fixes the display.

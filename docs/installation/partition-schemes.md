@@ -28,10 +28,10 @@ In the repository, these directories are under `mkosi.images/core/mkosi.extra/us
 | `40` | `/var` |
 | `50` | `/home` |
 
-`/var` and `/home` are marked `FactoryReset=yes`. `systemd-sysinstall` skips the partitions marked this way: the first boot creates them, as for a raw image. A factory reset erases both ([Recovery](../administration/recovery.md#factory-reset)). The ESP is created empty (`00-esp.conf` has no `CopyFiles=`): `bootctl` installs the boot loader and the UKI in it.
+In `repart.d/`, `/var` and `/home` are marked `FactoryReset=yes`: a factory reset erases both ([Recovery](../administration/recovery.md#factory-reset)). The ESP is created empty (`00-esp.conf` has no `CopyFiles=`): `bootctl` installs the boot loader and the UKI in it.
 
 !!! warning
-    `repart.d/` and `repart.sysinstall.d/` hold the same definitions. `systemd-repart` reads one directory only: a change to one copy must be made in the other, otherwise the installer and the first boot create different partition tables. The size of the root partition is also set in `mkosi.repart/12-root.conf`.
+    `repart.d/` and `repart.sysinstall.d/` hold the same definitions, except the encryption and `FactoryReset=` of `/var` and `/home` ([ADR-0023](../adr/0023-recovery-keys-at-installation.md)). `systemd-repart` reads one directory only: a change to one copy must be made in the other, otherwise the installer and the first boot create different partition tables. The size of the root partition is also set in `mkosi.repart/12-root.conf`.
 
 ## How `/home` is mounted
 
@@ -49,4 +49,4 @@ findmnt /home
 systemd-cryptenroll /dev/disk/by-partlabel/CCBDos-home
 ```
 
-`findmnt` shows a `/dev/mapper/` device, `lsblk` shows it on `CCBDos-home` (`crypto_LUKS`), and `systemd-cryptenroll` lists a `tpm2` slot.
+`findmnt` shows a `/dev/mapper/` device, `lsblk` shows it on `CCBDos-home` (`crypto_LUKS`), and `systemd-cryptenroll` lists a `tpm2` slot, and a `recovery` slot on an installed workstation.

@@ -32,6 +32,8 @@ the old partition would be cancelled when `systemd-repart` deletes it, and the b
 emergency mode. The next boot uses the normal entry. The new `/var` holds a machine ID set to
 `uninitialized`, so this boot is a first boot: `systemd-firstboot` runs again, or reads its credentials
 (see [VM](../getting-started/vm.md)). If `systemd-repart` fails, the initrd opens an emergency shell.
+The new volumes have no recovery key. The console offers one for `/var` at the next boot; add the one of `/home`
+by hand ([Key management](keys.md#add-a-recovery-key)).
 Why the reset boot stays in the initrd: [ADR-0006](../adr/0006-factory-reset-initrd-only-boot.md).
 
 ```sh
