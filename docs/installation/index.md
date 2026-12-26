@@ -93,7 +93,7 @@ Without the drive, the machine boots the internal disk. The first boot is the on
 
 The account is a `systemd-homed` account: its home is a LUKS2 image in `/home`, unlocked by the password. homed refuses a password that fails its quality checks (libpwquality, 8 characters at least) and the page shows the reason. The `Security Key` switch also enrolls a FIDO2 key (`homectl create --fido2-device=auto`); touch the key when it blinks. The last page writes `/var/lib/ccbdos/firstboot-done` and closes the session, then GDM shows the login screen. The next boots go straight to the login screen.
 
-gnome-setup runs at the first boot only when the workstation was installed from a `desktop` drive, whose root holds gnome-setup. A `desktop` image without the `usb` option asks for the account on the console (`systemd-homed-firstboot`).
+gnome-setup is not in the root. It comes with the system extension `ccbdos-setup` of the drive, which the installer copies to the ESP of the workstation (`/loader/extensions/`) ([ADR-0019](../adr/0019-installer-bundle-drive-only.md)). The last page deletes it: from the next boot, the workstation has neither gnome-setup nor `gnome-initial-setup`. A workstation without this extension (a `desktop` image without the `usb` option) asks for the account on the console (`systemd-homed-firstboot`).
 
 The boot menu is hidden. Press Space during the boot to show it. It has no `Live System` or `Install CCBDos` entry.
 
@@ -134,7 +134,7 @@ just vm-start os-ccbdos-usb
 
 ## Limits
 
-- gnome-setup is in the root of the drive, so the installed workstation also holds it. Its unit starts only with `ccbdos.installer` on the kernel command line or while `/var/lib/ccbdos/firstboot-done` is absent.
+- The extension `ccbdos-setup` stays merged until the reboot that follows the first boot.
 - The recovery key of `/var` is still offered on the console at the first boot, and at every boot until one is enrolled.
 - The graphical installer has no network page.
 - `timedatectl` shows `Time zone: n/a` on a workstation whose time zone came from a `firstboot.timezone` credential (graphical or text installer). The time zone is applied: `systemd-firstboot` writes the relative link `../../usr/share/zoneinfo/<zone>` in `/var/etc/localtime`, which `systemd-timedated` does not parse. `timedatectl set-timezone` rewrites the link and fixes the display.
