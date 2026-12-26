@@ -36,3 +36,4 @@ An ADR is never deleted: if it is replaced, its status becomes **Superseded by A
 | [0017](0017-separate-workstation-installer-uki.md) | Separate workstation and installer UKIs | Proposed |
 | [0018](0018-graphical-installer-gnome-setup.md) | Graphical installer with gnome-setup, homed account passed as a credential | Proposed |
 | [0019](0019-installer-bundle-drive-only.md) | Graphical installer in a bundle present on the drive only | Proposed |
+| [0020](0020-first-boot-account-gnome-setup.md) | First boot account created by gnome-setup in the GDM initial-setup session | Proposed |
