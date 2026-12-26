@@ -159,7 +159,7 @@ A thief who boots the workstation reaches GDM with `/var` unlocked by the TPM2. 
 - on `desktop`, a drop-in clears `ConfigurationDirectory=` of `colord.service`: systemd cannot create `/etc/colord`, and `colord` does not use it;
 - the build fails (`finalize-tmpfiles-etc`) if a package would create something in `/etc` without a redirection;
 - `systemd-hostnamed`, `systemd-timedated`, `systemd-localed` and `systemd-firstboot` write to `/var/etc`;
-- a bundle redirects its own entries the same way: the links are in its confext, signed with the same key, and merged over `/etc` with a read-only overlay ([ADR-0014](../adr/0014-bundle-writable-etc-confext.md), [Extensions](../administration/extensions.md#writable-etc-entries)).
+- an extension redirects its own entries the same way: the links are in its confext, signed with the same key, and merged over `/etc` with a read-only overlay ([ADR-0014](../adr/0014-bundle-writable-etc-confext.md), [Extensions](../administration/extensions.md#writable-etc-entries)).
 
 Tools that write `/etc/passwd`, `/etc/shadow` or `/etc/group` (`passwd`, `useradd`) do not work on the workstation.
 
