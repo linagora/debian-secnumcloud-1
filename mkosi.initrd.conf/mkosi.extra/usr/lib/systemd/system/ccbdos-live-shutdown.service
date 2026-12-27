@@ -1,0 +1,15 @@
+# Arrêt rapide des profils live et install de la clé (mkosi.installer/uki-profiles*/)
+# Tiré par rd.systemd.wants= de ces profils seulement : sans effet sur le poste installé
+# La clé est retirée avant le redémarrage (page de fin de gnome-setup) : la racine disparaît, chaque exec échoue
+# (Input/output error) et les gestionnaires utilisateur ne chargent plus exit.target. Sans ce drop-in, l'arrêt
+# attend le TimeoutStopSec=120s de user@.service. /run passe tel quel de l'initrd au système.
+[Unit]
+Description=Shorten User Manager Stop Timeout on the Installer Drive
+DefaultDependencies=no
+Before=initrd-fs.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=mkdir -p /run/systemd/system/user@.service.d
+ExecStart=cp /usr/lib/ccbdos/live/user@.service.d/50-ccbdos-live.conf /run/systemd/system/user@.service.d/

@@ -1,6 +1,6 @@
 # ADR-0006: Installer partition scheme layout
 
-- **Status**: Accepted
+- **Status**: Superseded by [ADR-0022](0022-single-partition-scheme.md)
 - **Date**: 2026-12-07
 - **Deciders**: crocogab
 - **Related issue**: #34

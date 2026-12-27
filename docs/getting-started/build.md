@@ -147,8 +147,9 @@ The `desktop` target has no user account: GDM shows its login screen, but nobody
 
 `usb` is in `mkosi.profiles/usb/` and builds the installer drive ([ADR-0017](../adr/0017-separate-workstation-installer-uki.md)):
 
-- `ccbdos-sysinstall`, the drop-in of `systemd-sysinstall.service` that runs it, `systemd-repart` and `dosfstools` in the root (`mkosi.installer/extra/`);
-- `mkosi.postoutput` runs `build-installer-image`: the drive UKI (`build-installer-uki` appends the profiles of `mkosi.installer/uki-profiles/` to the workstation UKI, then `sbsign`) and `CCBDos_<version>_x86-64.usb.raw.zst`.
+- `ccbdos-sysinstall`, `ccbdos-recovery-keys` and its unit, the drop-in of `systemd-sysinstall.service` that runs it, `systemd-repart` and `dosfstools` in the root (`mkosi.installer/extra/`);
+- `mkosi.postoutput` runs `build-installer-image`: the drive UKI (`build-installer-uki` appends the profiles of `mkosi.installer/uki-profiles/` to the workstation UKI, then `sbsign`) and `CCBDos_<version>_x86-64.usb.raw.zst`;
+- with `desktop`, gnome-setup and `gnome-initial-setup` are installed, then moved out of the root by `split-setup-sysext` into the system extension `ccbdos-setup`, written to the drive ESP ([ADR-0019](../adr/0019-installer-bundle-drive-only.md)). The build log lists the moved packages.
 
 ### Network
 
@@ -172,7 +173,8 @@ A module excluded by `clean.conf` stays in the image when a kept module depends 
 |---|---|---|
 | `core` | `mkosi.images/core/` | base system shared by the disk image and the extensions (directory tree) |
 | main | `mkosi.conf` | bootable disk image: kernel, systemd-boot, signed UKI |
-| `devel` | `mkosi.images/devel/` | developer bundle, a system extension (see [Extensions](../administration/extensions.md)) |
+| `devel` | `mkosi.images/devel/` | developer extension: sysext and confext `devel-config` (see [Extensions](../administration/extensions.md)) |
+| `monitoring` | `mkosi.images/monitoring/` | test extension, example of [Create an extension](../development/extensions.md) |
 
 The `core` image is built with `WithRecommends=no`: a dependency that a package only *recommends* must be listed explicitly (e.g. the `libtss2-*` libraries used by systemd for the TPM2, in `04-tpm2.conf`).
 
