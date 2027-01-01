@@ -23,8 +23,9 @@ Documentation site: <https://linagora.github.io/debian-secnumcloud-1/>, built fr
 | `mkosi.initrd.conf/` | initrd configuration |
 | `mkosi.installer/` | USB installer drive (`usb` option, `desktop`, `baremetal`): UKI profiles `live` and `install` of the drive UKI only, `loader.conf`, `extra/` (`ccbdos-sysinstall`, `ccbdos-recovery-keys`: ADR-0023) (ADR-0016, ADR-0017); with `desktop`: profile `install-gui` (`uki-profiles-desktop/`) and the polkit rule that allows gnome-setup to install a system (`setup-sysext/`, extension of the drive only, ADR-0026); `gnome-setup/mkosi.prepare`: gnome-setup package of every `desktop` image (pinned download, built by `just deb` in the `gnome-setup-ccbdos-v2` branch, ADR-0018) |
 | `mkosi.images/core/mkosi.extra/etc/fstab` | `/var` and `/root` mounts (ADR-0013); the kernel command line mounts nothing |
-| `mkosi.finalize`, `mkosi.sandbox/usr/bin/` | build-time scripts run on the final tree (`/etc` redirections, update server URL and public key) |
+| `mkosi.finalize`, `mkosi.sandbox/usr/bin/` | build-time scripts run on the final tree (`/etc` redirections, update server URL and public key, bundle sizes) |
 | `mkosi.postoutput` | after the build: `SHA256SUMS` and `SHA256SUMS.gpg` laid out for sysupdate; `dev-build` and `update-url` read by `just deploy`; `usb` option: installer drive image `.usb.raw.zst` (`build-installer-image`, ADR-0017) |
+| `ccbdos-bundles/` | C sources (meson, GTK 4, libadwaita) of the Bundles application of the `desktop` target, compiled by `mkosi.profiles/desktop/build-bundles-app.chroot` |
 | `Justfile` | every build, VM and cleanup command; its header documents them |
 | `scripts/package-inventory` | `just packages`: generates `docs/getting-started/image-contents.md` from the `*.dpkg-status` files of the last build |
 | `env/Dockerfile` | local build container |
@@ -146,7 +147,7 @@ Applies to everything written for this repository: issues, PRs, commits, comment
 ## Vocabulary
 
 - **profile**: an mkosi profile only (`cloudimg`, `baremetal`, `desktop`: target, exactly one; `dev`, `test`, `usb`: options; `test` is for `just test` only, with `desktop`, never delivered; `usb`: installer drive, with `desktop` or `baremetal`).
-- **bundle**: a system or configuration extension (sysext / confext) grouping tools for one use.
+- **bundle**: a system extension (sysext) and, when it has files in `/etc`, its configuration extension (confext) `<bundle>-config`, grouping tools for one use.
 - **core**: the base tree in `mkosi.images/core/`, shared by every image.
 
 ## Skills
