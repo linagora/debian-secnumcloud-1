@@ -1,12 +1,17 @@
 #!/bin/sh
 set -eu
-# /var est le volume LUKS2 de la partition CCBDos-var, /home et /root y sont, machine-id y est enregistré
+# /var et /home sont les volumes LUKS2 de CCBDos-var et CCBDos-home, /root et machine-id sont dans /var
 var=$(mountpoint -d /var)
 echo "/var : $var"
 [ "$(mountpoint -x /dev/mapper/var)" = "$var" ]
 # -d : la partition seule, sans le volume ouvert dessus
 [ "$(lsblk -dno FSTYPE /dev/disk/by-partlabel/CCBDos-var)" = crypto_LUKS ]
-[ "$(mountpoint -d /home)" = "$var" ]
+home=$(mountpoint -d /home)
+echo "/home : $home"
+[ "$home" != "$var" ]
+[ "$(lsblk -dno FSTYPE /dev/disk/by-partlabel/CCBDos-home)" = crypto_LUKS ]
+# /home est monté depuis le volume ouvert sur cette partition
+[ "$(lsblk -nrso PARTLABEL "$(findmnt -no SOURCE /home)" | grep -c '^CCBDos-home$')" = 1 ]
 [ "$(mountpoint -d /root)" = "$var" ]
 [ "$(readlink /etc/machine-id)" = /var/lib/dbus/machine-id ]
 grep -Eqx '[0-9a-f]{32}' /var/lib/dbus/machine-id

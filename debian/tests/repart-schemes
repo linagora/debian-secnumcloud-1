@@ -1,11 +1,14 @@
 #!/bin/sh
 set -eu
-# Les schémas standard et home-separe donnent les partitions attendues sur un disque vide
+# L'installateur et le premier démarrage donnent les mêmes partitions sur un disque vide, dont /home
 
 # $1 : dossier des définitions, $2 : types de partitions attendus
 check() {
     rm -f /var/tmp/disk.raw
-    systemd-repart --dry-run=yes --empty=create --size=16G --definitions="$1" --json=short /var/tmp/disk.raw |
+    # Fichier vide créé ici : avec --empty=create, repart écrit les partitions malgré --dry-run=yes,
+    # et la copie de la racine (3 Go) ne tient pas dans /var
+    truncate -s 16G /var/tmp/disk.raw
+    systemd-repart --dry-run=yes --empty=require --definitions="$1" --json=short /var/tmp/disk.raw |
         python3 -c '
 import json, sys
 found = sorted(p["type"] for p in json.load(sys.stdin))
@@ -17,7 +20,12 @@ sys.exit(found != expected)
     rm -f /var/tmp/disk.raw
 }
 
+# KeyFile= de repart.sysinstall.d/ : créé par la clé d'installation, absent d'un poste
+mkdir -p /var/lib/ccbdos
+(umask 077; head -c 32 /dev/urandom >/var/lib/ccbdos/install.key)
+trap 'rm -f /var/lib/ccbdos/install.key' EXIT
+
 # Deux emplacements racine (A et B), chacun avec verity et signature
 slot="root-x86-64 root-x86-64-verity root-x86-64-verity-sig"
-check /usr/lib/repart.sysinstall.d "esp $slot $slot var"
-check /usr/lib/ccbdos/repart/home-separe "esp $slot $slot var home"
+check /usr/lib/repart.sysinstall.d "esp $slot $slot var home"
+check /usr/lib/repart.d "esp $slot $slot var home"

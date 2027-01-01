@@ -1,0 +1,10 @@
+# Clés de recouvrement du disque installé (%f), pour l'installateur graphique (ADR-0023)
+# Démarré par gnome-setup (post-install-unit= de pages.conf) après systemd-sysinstall. Unité root : systemd-cryptenroll
+# refuse les clients Varlink non root. La session lit les clés dans /run/ccbdos/recovery-keys, en mémoire
+[Unit]
+Description=Enroll Recovery Keys on %f
+AssertKernelCommandLine=ccbdos.installer
+
+[Service]
+Type=oneshot
+ExecStart=ccbdos-recovery-keys --output=/run/ccbdos/recovery-keys --owner=gnome-initial-setup %f
