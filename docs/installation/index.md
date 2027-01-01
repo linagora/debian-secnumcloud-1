@@ -92,7 +92,7 @@ Without the drive, the machine boots the internal disk. `/var` and `/home` alrea
 
 The account is a `systemd-homed` account: its home is a LUKS2 image in `/home`, unlocked by the password. homed refuses a password that fails its quality checks (libpwquality, 8 characters at least) and the page shows the reason. The `Security Key` switch also enrolls a FIDO2 key (`homectl create --fido2-device=auto`); touch the key when it blinks. The last page writes `/var/lib/ccbdos/firstboot-done` and closes the session, then GDM shows the login screen. The next boots go straight to the login screen.
 
-gnome-setup is not in the root. It comes with the system extension `ccbdos-setup` of the drive, which the installer copies to the ESP of the workstation (`/loader/extensions/`) ([ADR-0019](../adr/0019-installer-bundle-drive-only.md)). The last page deletes it: from the next boot, the workstation has neither gnome-setup nor `gnome-initial-setup`. A workstation without this extension (a `desktop` image without the `usb` option) asks for the account on the console (`systemd-homed-firstboot`).
+gnome-setup stays on the workstation and comes back after a factory reset ([Recovery](../administration/recovery.md#factory-reset)). It cannot install a system there: the polkit rule that allows it is in the system extension `ccbdos-setup`, on the ESP of the drive only ([ADR-0026](../adr/0026-graphical-assistant-after-factory-reset.md)).
 
 The boot menu is hidden. Press Space during the boot to show it. It has no `Live System` or `Install CCBDos` entry.
 
@@ -139,7 +139,6 @@ just vm-start os-ccbdos-usb
 
 ## Limits
 
-- The extension `ccbdos-setup` stays merged until the reboot that follows the first boot.
 - An installation interrupted before the recovery keys are shown must be started again.
-- The graphical installer has no network page.
+- gnome-setup has no network page: the network is set from the system menu of the top bar.
 - `timedatectl` shows `Time zone: n/a` on a workstation whose time zone came from a `firstboot.timezone` credential (graphical or text installer). The time zone is applied: `systemd-firstboot` writes the relative link `../../usr/share/zoneinfo/<zone>` in `/var/etc/localtime`, which `systemd-timedated` does not parse. `timedatectl set-timezone` rewrites the link and fixes the display.

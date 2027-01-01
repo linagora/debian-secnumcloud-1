@@ -1,0 +1,13 @@
+# Clés de recouvrement notées par l'administrateur : fin de l'étape, puis arrêt du poste (ADR-0026)
+# Démarré par la page des clés de gnome-setup. Au démarrage suivant, gnome-setup passe à la création du compte
+[Unit]
+Description=Confirm the Recovery Keys and Power Off
+AssertPathExists=/var/lib/ccbdos/recovery-keys-pending
+# Écrit par ccbdos-recovery-keys-show.service : les clés ont été créées pendant ce démarrage
+AssertPathExists=/run/ccbdos/recovery-keys
+SuccessAction=poweroff
+
+[Service]
+Type=oneshot
+ExecStart=rm -f /run/ccbdos/recovery-keys /var/lib/ccbdos/recovery-keys-pending
+ExecStart=sync -f /var/lib/ccbdos

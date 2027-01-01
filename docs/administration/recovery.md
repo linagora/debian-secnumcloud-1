@@ -34,10 +34,15 @@ emergency mode. The next boot uses the normal entry. The new `/var` holds a mach
 `uninitialized`, so this boot is a first boot: `systemd-firstboot` runs again, or reads its credentials
 (see [VM](../getting-started/vm.md)). If `systemd-repart` fails, the initrd opens an emergency shell.
 
-The new volumes have no recovery key, and the old keys no longer open anything. At the next boot, before the account
-is created, the console shows a new key for `/var` and one for `/home`, and waits until `yes` is typed
-([ADR-0025](../adr/0025-recovery-keys-after-factory-reset.md)). The keys are shown only once. If the machine is
-switched off before the confirmation, the next boot shows new ones.
+The new volumes have no recovery key, and the old keys no longer open anything. The next boot gives a new key for
+`/var` and one for `/home`, before any account is created. The keys are shown only once. If the machine is switched off
+before the confirmation, the next boot shows new ones.
+
+- `desktop`: gnome-setup shows the keys, then powers off the machine once they are confirmed. The administrator hands it
+  over. At the next boot, the user creates their account and does not see the keys
+  ([ADR-0026](../adr/0026-graphical-assistant-after-factory-reset.md)).
+- `cloudimg`, `baremetal`: the console shows the keys and waits until `yes` is typed, then the boot continues
+  ([ADR-0025](../adr/0025-recovery-keys-after-factory-reset.md)).
 
 !!! warning
     The administrator does the factory reset and stores the new keys. This is an instruction: the boot menu does not

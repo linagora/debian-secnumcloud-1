@@ -4,3 +4,11 @@ set -eu
 . "$(dirname "$0")/lib.sh"
 
 no_installer_entries
+
+# gnome-setup est sur le poste, pas le droit d'installer un système (ADR-0026) : ni la sysext de la clé, ni sa règle
+[ -x /usr/bin/gnome-setup ]
+[ ! -e /usr/lib/extension-release.d/extension-release.ccbdos-setup ]
+if grep -rlE '^[^/]*io\.systemd\.(sysinstall|cryptenroll)\.' /usr/share/polkit-1/rules.d; then
+    echo "règle polkit d'installation sur le poste"; exit 1
+fi
+[ ! -e /usr/bin/pkexec ]

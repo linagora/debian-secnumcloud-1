@@ -29,7 +29,7 @@ Constraints:
 ### Where to put the definitions
 
 - **`/usr/lib/repart.sysinstall.d/`**: read by `systemd-sysinstall` without option. The definitions are copies of `repart.d/`, to keep identical.
-- **`/usr/lib/repart.d/` only**: no copy, `systemd-sysinstall` falls back to it. The installer then cannot differ from the first boot, but the `ccbdos-setup` extension replaces `00-esp.conf` for the installer only ([ADR-0019](0019-installer-bundle-drive-only.md)).
+- **`/usr/lib/repart.d/` only**: no copy, `systemd-sysinstall` falls back to it. The installer then cannot differ from the first boot, but the installer creates `/var` and `/home` with a temporary key ([ADR-0023](0023-recovery-keys-at-installation.md)).
 
 ### Factory reset of `/home`
 

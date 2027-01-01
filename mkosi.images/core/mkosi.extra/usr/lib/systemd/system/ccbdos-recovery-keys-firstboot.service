@@ -1,6 +1,7 @@
 # Clés de recouvrement de /var et /home au premier démarrage, sur la console (ADR-0025). Remplace
 # systemd-cryptenroll-firstboot.service (masqué dans l'initrd), qui ne traite que /var.
 # Dans le système et pas dans l'initrd : /home n'y est pas encore ouverte.
+# desktop : 10-graphical.conf, les clés sont affichées par gnome-setup (ADR-0026)
 [Unit]
 Description=Recovery Keys of /var and /home
 # Premier démarrage, ou clés affichées mais pas confirmées au démarrage précédent

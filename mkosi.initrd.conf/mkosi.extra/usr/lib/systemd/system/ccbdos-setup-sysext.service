@@ -1,11 +1,11 @@
-# Sysext ccbdos-setup (gnome-setup, ADR-0019) dans /loader/extensions/ de l'ESP : sur la clé (build-installer-image)
-# et sur le poste jusqu'à la fin de son premier démarrage (00-esp.conf de la sysext). systemd-stub la charge dans
-# /.extra/global_sysext/ de l'initrd, perdu au passage à la racine : copie dans /run/extensions/, que
-# systemd-sysext.service fusionne. Sans fichier, rien à faire. Sur la clé, ccbdos-live-var.service en pose une
-# seconde copie, source de l'installation.
+# Sysext ccbdos-setup (droits d'installation de gnome-setup, ADR-0026) dans /loader/extensions/ de l'ESP de la clé
+# (build-installer-image). systemd-stub la charge dans /.extra/global_sysext/ de l'initrd, perdu au passage à la racine :
+# copie dans /run/extensions/, que systemd-sysext.service fusionne.
+# ccbdos.installer : profil install-gui de la clé seulement. Copiée sur l'ESP d'un poste, l'extension reste ignorée.
 [Unit]
 Description=Keep the Setup System Extension Loaded by systemd-stub
 DefaultDependencies=no
+ConditionKernelCommandLine=ccbdos.installer
 ConditionPathExists=/.extra/global_sysext/ccbdos-setup.sysext.raw
 Before=initrd.target
 

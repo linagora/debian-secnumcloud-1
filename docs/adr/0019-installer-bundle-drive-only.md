@@ -1,6 +1,6 @@
 # ADR-0019: Graphical installer in a bundle present on the drive only
 
-- **Status**: Proposed
+- **Status**: Superseded by [ADR-0026](0026-graphical-assistant-after-factory-reset.md)
 - **Date**: 2026-12-12
 - **Deciders**: Baptiste Sibellas
 - **Related issue**: #101

@@ -35,6 +35,11 @@ for _ in $(seq 20); do
     sleep 1
 done
 systemctl is-active prometheus-node-exporter
+# Actif ne veut pas dire prêt : le service ouvre son port un peu après
+for _ in $(seq 20); do
+    (exec 3<>/dev/tcp/127.0.0.1/9100) 2>/dev/null && break
+    sleep 1
+done
 exec 3<>/dev/tcp/127.0.0.1/9100
 printf 'GET /metrics HTTP/1.0\r\n\r\n' >&3
 grep -q '^node_exporter_build_info' <&3

@@ -7,9 +7,10 @@
 #   Écrit une ligne "<volume> <clé>" par volume, sur la sortie standard ou dans le fichier (lisible par
 #   l'utilisateur seul). Sans disque : cherche les volumes sur tous les disques.
 #
-# Sur le poste (ADR-0025), lancé par ccbdos-recovery-keys-firstboot : volumes montés, ouverts par le TPM2.
+# Sur le poste (ADR-0025), lancé par ccbdos-recovery-keys-firstboot ou, avec desktop, par
+# ccbdos-recovery-keys-show.service (ADR-0026) : volumes montés, ouverts par le TPM2.
 #
-# ccbdos-recovery-keys --tpm2     mêmes lignes ; remplace une clé de recouvrement existante
+# ccbdos-recovery-keys --tpm2     mêmes lignes et options de sortie ; remplace une clé de recouvrement existante
 # ccbdos-recovery-keys --check    réussit si les deux volumes ont une clé de recouvrement
 
 set -eu -o pipefail

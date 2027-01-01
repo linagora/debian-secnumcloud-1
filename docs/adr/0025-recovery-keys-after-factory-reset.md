@@ -54,6 +54,11 @@ new keys. Nothing in the image enforces it.
 To be decided later: whether to restrict the factory reset to the administrator, and how. One lead is an access given
 to the administrator at the installation.
 
+### Desktop
+
+The `desktop` target shows the keys in gnome-setup, not on the console
+([ADR-0026](0026-graphical-assistant-after-factory-reset.md)).
+
 ## Consequences
 
 - The keys shown open volumes that have just been created: they give no access to the erased data.
