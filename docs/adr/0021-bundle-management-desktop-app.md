@@ -27,7 +27,8 @@ Interface:
 Privileged operations:
 
 - **systemd template units started through D-Bus, authorized by a polkit rule**: no code runs as root apart from
-  `systemd-sysupdate`, `rm` and `find`. Nothing to audit besides unit and rule files.
+  `systemd-sysupdate`, `rm`, `find` and a short script that reads the free space of `/var`. Nothing to audit
+  besides this script and the unit and rule files.
 - **Helper started by `pkexec`**: setuid, and root code that must validate its arguments.
 - **Own D-Bus service in C**: root code to write, harden and audit.
 - **Write access to `/var/lib/extensions/`**: rejected, see the context.
@@ -39,7 +40,8 @@ An application in C with GTK 4 and libadwaita, and systemd template units author
 - `ccbdos-bundles` has no privilege. It reads the state from files and starts
   `ccbdos-bundle-enable@<bundle>.service` or `ccbdos-bundle-disable@<bundle>.service` through D-Bus.
 - Enable runs `systemd-sysupdate enable-feature <bundle>` then `update %A`. `%A` is the version of the running
-  image: a newer root is never installed. Disable runs `disable-feature` and removes the links and images of the
+  image: a newer root is never installed. A bundle that does not fit in `/var` is
+  refused ([ADR-0024](0024-bundle-size-check.md)). Disable runs `disable-feature` and removes the links and images of the
   bundle and of its `<bundle>-config`.
 - The polkit rule answers `auth_self` (the user's own password) for these two units only, for a local user with
   an active session. Any other unit keeps the default policy.

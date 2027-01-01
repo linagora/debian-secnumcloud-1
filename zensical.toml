@@ -77,6 +77,7 @@ nav = [
             "adr/0021-bundle-management-desktop-app.md",
             "adr/0022-single-partition-scheme.md",
             "adr/0023-recovery-keys-at-installation.md",
+            "adr/0024-bundle-size-check.md",
         ] },
     ] },
     { "R&D journal" = [

@@ -40,3 +40,4 @@ An ADR is never deleted: if it is replaced, its status becomes **Superseded by A
 | [0021](0021-bundle-management-desktop-app.md) | Bundle management from a GNOME application, through systemd units and polkit | Proposed |
 | [0022](0022-single-partition-scheme.md) | One partition scheme, `/home` on its own partition | Proposed |
 | [0023](0023-recovery-keys-at-installation.md) | TPM2 and recovery keys of /var and /home set at installation | Proposed |
+| [0024](0024-bundle-size-check.md) | Refuse a bundle that does not fit in /var, with sizes recorded at build time | Proposed |
