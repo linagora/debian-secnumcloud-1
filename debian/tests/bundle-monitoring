@@ -1,0 +1,40 @@
+#!/bin/bash
+set -eu
+# Bundle de test monitoring : utilisateur système à ID fixe, entrée de /etc
+# modifiable, dossier de /var créé par tmpfiles, service démarré par Upholds=
+. "$(dirname "$0")/lib.sh"
+
+cleanup() {
+    rm -f /var/lib/extensions/monitoring.raw /var/lib/confexts/monitoring-config.raw
+    systemd-sysext refresh
+    systemd-confext refresh
+    rm -rf /var/etc/default/prometheus-node-exporter /var/lib/prometheus
+}
+trap cleanup EXIT
+
+if getent passwd prometheus; then echo "prometheus présent sans le bundle"; exit 1; fi
+
+share current
+v="$(image_version)"
+mkdir -p /var/lib/extensions /var/lib/confexts
+zstd -d -q "/run/ccbd/current/monitoring/monitoring_$v.raw.zst" -o /var/lib/extensions/monitoring.raw
+zstd -d -q "/run/ccbd/current/monitoring-config/monitoring-config_$v.raw.zst" -o /var/lib/confexts/monitoring-config.raw
+systemd-sysext refresh
+systemd-confext refresh
+# Au boot, systemd-tmpfiles-setup lit les tmpfiles.d du bundle ; ici, après le refresh
+systemd-tmpfiles --create --boot /usr/lib/tmpfiles.d/01-var-etc-monitoring.conf /usr/lib/tmpfiles.d/monitoring.conf
+
+[ "$(getent passwd prometheus | cut -d: -f3)" = 900 ]
+[ "$(readlink /etc/default/prometheus-node-exporter)" = /var/etc/default/prometheus-node-exporter ]
+[ -f /var/etc/default/prometheus-node-exporter ]
+[ "$(stat -c %U /var/lib/prometheus/node-exporter)" = prometheus ]
+
+# EXTENSION_RELOAD_MANAGER=1 : le refresh recharge PID 1, Upholds= démarre le service
+for _ in $(seq 20); do
+    systemctl is-active -q prometheus-node-exporter && break
+    sleep 1
+done
+systemctl is-active prometheus-node-exporter
+exec 3<>/dev/tcp/127.0.0.1/9100
+printf 'GET /metrics HTTP/1.0\r\n\r\n' >&3
+grep -q '^node_exporter_build_info' <&3

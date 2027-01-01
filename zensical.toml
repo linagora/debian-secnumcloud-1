@@ -48,6 +48,7 @@ nav = [
         "development/index.md",
         "development/repository.md",
         "development/tests.md",
+        "development/extensions.md",
         "development/contributing.md",
         "development/contributing-docs.md",
         { "ADR" = [
@@ -73,8 +74,10 @@ nav = [
             "adr/0018-graphical-installer-gnome-setup.md",
             "adr/0019-installer-bundle-drive-only.md",
             "adr/0020-first-boot-account-gnome-setup.md",
+            "adr/0021-bundle-management-desktop-app.md",
             "adr/0022-single-partition-scheme.md",
             "adr/0023-recovery-keys-at-installation.md",
+            "adr/0024-bundle-size-check.md",
             "adr/0025-recovery-keys-after-factory-reset.md",
         ] },
     ] },

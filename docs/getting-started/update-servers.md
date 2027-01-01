@@ -144,7 +144,7 @@ just deploy-test
 
 In the VM: same commands as in 1.
 
-## Bundles
+## Extensions
 
 In the VM, with any of the four setups:
 

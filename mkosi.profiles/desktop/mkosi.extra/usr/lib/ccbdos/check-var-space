@@ -1,0 +1,20 @@
+#!/bin/sh
+# check-var-space <bundle> : refuse l'ajout si /var ne peut pas recevoir le bundle en gardant la
+# réserve libre (ADR-0024). Appelé par ExecCondition= de ccbdos-bundle-enable@.service.
+#   bundle-sizes/<bundle>  taille décompressée en octets, écrite au build (finalize-bundle-sizes)
+#   var-reserve            octets gardés libres pour le journal et les données des services
+# Codes de sortie lus par systemd : 1 = ajout refusé (unité passée, sans échec), 255 = erreur.
+dir=/usr/lib/ccbdos
+
+size=$(cat "$dir/bundle-sizes/$1") || exit 255
+reserve=$(cat "$dir/var-reserve") || exit 255
+avail=$(df --output=avail --block-size=1 /var) || exit 255
+# df affiche un en-tête puis la valeur : garde le nombre final
+avail=${avail##*[!0-9]}
+[ -n "$size" ] && [ -n "$reserve" ] && [ -n "$avail" ] || exit 255
+
+if [ "$avail" -lt "$((size + reserve))" ]; then
+    echo "not enough free space in /var for $1: $avail bytes free, $((size + reserve)) needed" \
+        "(bundle $size, reserve $reserve)" >&2
+    exit 1
+fi
