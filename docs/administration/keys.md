@@ -20,7 +20,7 @@ unlock method. Each volume has its own slots, so its own recovery key.
 | Slot type | Unlocks | Created by |
 |---|---|---|
 | `tpm2` | at each boot, in the initrd, without input | `systemd-repart` (`Encrypt=tpm2`) |
-| `recovery` | when the TPM2 refuses: typed on the console | the installer, which shows it once ([ADR-0023](../adr/0023-recovery-keys-at-installation.md)), or the administrator with `systemd-cryptenroll` |
+| `recovery` | when the TPM2 refuses: typed on the console | the installer ([ADR-0023](../adr/0023-recovery-keys-at-installation.md)) or the first boot after a factory reset ([ADR-0025](../adr/0025-recovery-keys-after-factory-reset.md)), which show it once, or the administrator with `systemd-cryptenroll` |
 
 The TPM2 slot is sealed to PCR 7 (Secure Boot state and keys) and to the PCR 11 policy signed by
 `mkosi.key` ([ADR-0009](../adr/0009-tpm2-pcr-policy.md)). The TPM2 refuses the key if Secure Boot is
@@ -71,7 +71,8 @@ any UKI with the same Secure Boot state unlocks it.
 
 ## Add a recovery key
 
-The installer adds one to each volume. After a factory reset, or with a raw image, a volume has a TPM2 slot only.
+The installer adds one to each volume. After a factory reset, or with a raw image, the first boot does it on the console.
+Use this command if a volume has a TPM2 slot only, for example a VM created with `just vm-create no-firstboot`.
 The TPM2 unlocks the volume, then `systemd-cryptenroll` adds a slot with a generated key.
 
 ```sh

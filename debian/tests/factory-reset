@@ -1,6 +1,7 @@
 #!/bin/sh
 set -eu
-# La remise à zéro recrée /var et /home sans toucher aux emplacements A et B
+# La remise à zéro recrée /var et /home sans toucher aux emplacements A et B, puis l'écran du premier
+# démarrage donne une clé de recouvrement à chacun (ADR-0025)
 . "$(dirname "$0")/lib.sh"
 state=$AUTOPKGTEST_ARTIFACTS
 marker=/var/lib/test-factory-reset
@@ -11,10 +12,54 @@ partitions() {
     lsblk -rno PARTUUID,PARTLABEL | grep -v -e CCBDos-var -e CCBDos-home -e '^ *$' | sort
 }
 
+pending=/var/lib/ccbdos/recovery-keys-pending
+
+# Lance l'écran des clés dans un terminal. $1 : réponse tapée, vide pour couper avant la confirmation.
+# Écrit les clés affichées, une par ligne
+ecran() {
+    python3 - "$1" <<'EOF'
+import os, pty, re, signal, sys
+answer = sys.argv[1]
+pid, fd = pty.fork()
+if pid == 0:
+    os.execvp("ccbdos-recovery-keys-firstboot", ["ccbdos-recovery-keys-firstboot"])
+out = b""
+done = False
+while True:
+    try:
+        data = os.read(fd, 4096)
+    except OSError:
+        break
+    if not data:
+        break
+    out += data
+    if not done and b"are saved: " in out:
+        done = True
+        if answer:
+            os.write(fd, answer.encode() + b"\n")
+        else:
+            os.kill(pid, signal.SIGKILL)
+status = os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1])
+if answer and status != 0:
+    sys.exit(f"écran des clés : code {status}\n" + out.decode(errors="replace"))
+for key in re.findall(r"(?:[cbdefghijklnrtuv]{8}-){7}[cbdefghijklnrtuv]{8}", out.decode(errors="replace")):
+    print(key)
+EOF
+}
+
+# $1 : volume, $2 : clé. Sans le token TPM2 ni son slot, sinon le TPM2 ouvre le volume quelle que soit la clé
+ouvre() {
+    dev=/dev/disk/by-partlabel/CCBDos-$1
+    slot=$(systemd-cryptenroll "$dev" | awk '$2 == "recovery" {print $1}')
+    printf %s "$2" | cryptsetup open --test-passphrase --disable-external-tokens --key-slot="$slot" --key-file=- "$dev"
+}
+
 case "${AUTOPKGTEST_REBOOT_MARK:-}" in
 "")
     touch "$marker" "$home_marker"
     partitions >"$state/partitions"
+    # Comme sur un poste installé : avec une clé de recouvrement, l'initrd ne doit pas tenter d'ouvrir l'ancien /var
+    ccbdos-recovery-keys --tpm2 >/dev/null
     entry=$(boot_entry "$(image_version)" systemd.factory_reset=1)
     bootctl set-oneshot "$entry"
     # /var est effacée, avec l'état qu'autopkgtest y sauve : il est copié sur l'ESP
@@ -28,5 +73,30 @@ reset)
     if [ -e "$marker" ]; then echo "/var n'a pas été recréée"; exit 1; fi
     if [ -e "$home_marker" ]; then echo "/home n'a pas été recréée"; exit 1; fi
     partitions | diff "$state/partitions" -
+
+    # L'image test a systemd.firstboot=no : l'unité est passée, l'écran est lancé à la main
+    systemctl cat ccbdos-recovery-keys-firstboot.service >/dev/null
+    if ccbdos-recovery-keys --check; then echo "clés de recouvrement avant l'écran"; exit 1; fi
+
+    # Coupure avant la confirmation : l'écran revient avec d'autres clés, les premières n'ouvrent plus rien
+    ecran "" >"$state/cles-1"
+    [ "$(wc -l <"$state/cles-1")" = 2 ]
+    [ -e "$pending" ]
+    ecran yes >"$state/cles-2"
+    [ "$(wc -l <"$state/cles-2")" = 2 ]
+    [ ! -e "$pending" ]
+    ccbdos-recovery-keys --check
+    n=1
+    for volume in var home; do
+        systemd-cryptenroll "/dev/disk/by-partlabel/CCBDos-$volume"
+        ouvre "$volume" "$(sed -n "${n}p" "$state/cles-2")"
+        if ouvre "$volume" "$(sed -n "${n}p" "$state/cles-1")"; then
+            echo "/$volume : clé non confirmée encore acceptée"; exit 1
+        fi
+        n=$((n + 1))
+    done
+
+    # Clés confirmées : plus d'écran, comme sur un poste installé avec la clé USB
+    [ -z "$(ecran yes)" ]
     ;;
 esac
