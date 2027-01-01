@@ -6,6 +6,9 @@
 Description=Enable the %i bundle
 Wants=network-online.target
 After=network-online.target
+# Ajout échoué (hors ligne, version absente du serveur) : sans ce retrait, le bundle resterait activé
+# et serait installé par la mise à jour suivante, ou la bloquerait s'il manque sur le serveur
+OnFailure=ccbdos-bundle-disable@%i.service
 
 [Service]
 Type=oneshot
